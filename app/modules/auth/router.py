@@ -50,13 +50,17 @@ def register_user(user: UserCreate, db: Session = Depends(get_db)):
         db.add(new_user)
         db.commit()
         db.refresh(new_user)  # keep whatever variable name your code uses
-    except IntegrityError:
+    except IntegrityError as e:
         db.rollback()
-        raise HTTPException(
-            status_code=400,
-            detail="Email or Enrollment Number is already registered."
-        )
-    
+        err_msg = str(e.orig)
+        if "users.email" in err_msg:
+            detail = "This email is already registered."
+        elif "users.enrollment_number" in err_msg:
+            detail = "This enrollment number is already registered."
+        else:
+            detail = f"Database constraint error: {err_msg}"
+        raise HTTPException(status_code=400, detail=detail)
+        
     return {
         "status": "success", 
         "message": f"User {new_user.full_name} created successfully",
