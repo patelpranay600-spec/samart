@@ -10,7 +10,10 @@ from fastapi.staticfiles import StaticFiles
 from app.modules.canteen.router import router as canteen_router
 from pydantic import BaseModel
 from fastapi.staticfiles import StaticFiles
+from app.database import Base, engine
+from app import models
 
+Base.metadata.create_all(bind=engine)
 # UPDATED GRIEVANCE MODULE IMPORTS
 from app.modules.grievance.database import init_grievance_module
 from app.modules.grievance.route import grievance_router
