@@ -1,0 +1,103 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Samarth - Student Scanner</title>
+    <script src="https://unpkg.com/html5-qrcode"></script>
+    <style>
+        body { font-family: 'Segoe UI', Tahoma, sans-serif; background-color: #f4f7f6; padding: 20px; text-align: center; }
+        .card { background: white; padding: 20px; border-radius: 12px; box-shadow: 0 4px 12px rgba(0,0,0,0.1); max-width: 400px; margin: 0 auto; }
+        #reader { width: 100%; margin-top: 20px; display: none; }
+        input, button { width: 100%; padding: 15px; margin: 10px 0; font-size: 1rem; box-sizing: border-box; border-radius: 8px; border: 1px solid #ccc; }
+        button { background-color: #28a745; color: white; border: none; font-weight: bold; cursor: pointer; }
+        #status { margin-top: 15px; font-weight: bold; padding: 15px; border-radius: 8px; display: none; }
+        .success { background-color: #d4edda; color: #155724; }
+        .error { background-color: #f8d7da; color: #721c24; }
+    </style>
+</head>
+<body>
+    <div class="card">
+        <h2>Student Attendance</h2>
+        <input type="number" id="studentId" placeholder="Your Student ID (e.g., 1)" value="1">
+        <button id="startScanBtn" onclick="startScanner()">Open Camera & Scan</button>
+        <div id="reader"></div>
+
+        <hr style="margin: 20px 0; border: 0; border-top: 1px solid #eee;">
+        <p style="font-size: 0.9rem; color: #666;">No camera? Paste token manually:</p>
+        <input type="text" id="manualToken" placeholder="Paste the long token string...">
+        <button onclick="manualSubmit()" style="background-color: #6c757d;">Simulate Camera Scan</button>
+
+        <div id="status"></div>
+    </div>
+
+    <script>
+        const API_BASE_URL = "http://127.0.0.1:8000/api/v1/attendance";
+        let html5QrcodeScanner = null;
+
+        function showStatus(message, isError = false) {
+            const statusDiv = document.getElementById("status");
+            statusDiv.style.display = "block";
+            statusDiv.innerText = message;
+            statusDiv.className = isError ? "error" : "success";
+        }
+
+        function startScanner() {
+            document.getElementById("reader").style.display = "block";
+            document.getElementById("startScanBtn").style.display = "none";
+            showStatus("Requesting camera...", false);
+            html5QrcodeScanner = new Html5Qrcode("reader");
+            html5QrcodeScanner.start({ facingMode: "environment" }, { fps: 10, qrbox: { width: 250, height: 250 } }, onScanSuccess, () => {}).catch(err => {
+                showStatus("Camera access denied.", true);
+                document.getElementById("startScanBtn").style.display = "block";
+            });
+        }
+
+        async function onScanSuccess(decodedText) {
+            html5QrcodeScanner.stop();
+            document.getElementById("reader").style.display = "none";
+            triggerLocationAndSubmit(decodedText);
+        }
+
+        function manualSubmit() {
+            const token = document.getElementById("manualToken").value;
+            if (!token) return showStatus("Please paste a token first.", true);
+            triggerLocationAndSubmit(token);
+        }
+
+        function triggerLocationAndSubmit(token) {
+            const studentId = document.getElementById("studentId").value;
+            if (!studentId) return showStatus("Enter Student ID.", true);
+            
+            showStatus("Verifying Location...", false);
+            if (!navigator.geolocation) return showStatus("Geolocation not supported.", true);
+
+            navigator.geolocation.getCurrentPosition(
+                (pos) => submitAttendance(token, studentId, pos.coords.latitude, pos.coords.longitude),
+                (err) => {
+                    showStatus("GPS blocked. Using test coordinates...", false);
+                    setTimeout(() => submitAttendance(token, studentId, 22.6456, 75.8336), 1000);
+                },
+                { enableHighAccuracy: true, timeout: 5000 }
+            );
+        }
+
+        async function submitAttendance(token, studentId, lat, lon) {
+            try {
+                showStatus("Sending to Samarth Servers...", false);
+                const response = await fetch(`${API_BASE_URL}/mark`, {
+                    method: "POST",
+                    headers: { "Content-Type": "application/json" },
+                    body: JSON.stringify({ student_id: parseInt(studentId), scanned_token: token, latitude: lat, longitude: lon })
+                });
+                const data = await response.json();
+                if (!response.ok) throw new Error(data.detail || "Failed.");
+                showStatus(`✅ ${data.message}`, false);
+            } catch (error) {
+                showStatus(`❌ ${error.message}`, true);
+                document.getElementById("startScanBtn").style.display = "block";
+            }
+        }
+    </script>
+</body>
+</html>

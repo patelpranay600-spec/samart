@@ -1,0 +1,338 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Samarth OS | Secure Grievance Chat</title>
+    <style>
+        :root {
+            --primary: #10b981; 
+            --bg-dark: #111827;
+            --surface: #1f2937;
+            --text-light: #f3f4f6;
+            --text-muted: #9ca3af;
+        }
+        body { 
+            font-family: 'Segoe UI', system-ui, sans-serif; 
+            background-color: var(--bg-dark); 
+            color: var(--text-light); 
+            display: flex; 
+            justify-content: center; 
+            padding: 2rem 1rem;
+            margin: 0;
+        }
+        .matrix-container {
+            background: var(--surface);
+            padding: 2rem;
+            border-radius: 12px;
+            box-shadow: 0 10px 25px rgba(0,0,0,0.5);
+            max-width: 650px;
+            width: 100%;
+            border: 1px solid #374151;
+            position: relative;
+        }
+        h2 { margin-top: 0; color: var(--primary); }
+        .warning-text { font-size: 0.85rem; color: var(--text-muted); margin-bottom: 1.5rem; border-left: 3px solid #f59e0b; padding-left: 10px; }
+        
+        /* Chat Box Styling */
+        .chat-log { background: #000; border: 1px solid #4b5563; border-radius: 8px; padding: 15px; min-height: 150px; max-height: 400px; overflow-y: auto; margin-bottom: 15px; font-family: monospace; font-size: 0.95rem; white-space: pre-wrap;}
+        .msg-student { color: var(--text-light); margin-bottom: 10px; }
+        .msg-admin { color: var(--primary); margin-bottom: 10px; border-left: 2px solid var(--primary); padding-left: 10px;}
+        
+        textarea { width: 100%; height: 80px; background: #374151; color: #fff; border: 1px solid #4b5563; border-radius: 8px; padding: 12px; font-size: 1rem; box-sizing: border-box; resize: vertical; font-family: inherit;}
+        textarea:focus { outline: none; border-color: var(--primary); }
+        button { background: var(--primary); color: #000; padding: 12px 20px; border: none; border-radius: 6px; cursor: pointer; font-weight: bold; width: 100%; margin-bottom: 10px; font-size: 1rem;}
+        button:hover { opacity: 0.9; }
+        button:disabled { background: #4b5563; cursor: not-allowed; }
+        .btn-check { background: #3b82f6; color: white; }
+        .btn-reset { background: transparent; color: #ef4444; border: 1px solid #ef4444; margin-top: 20px; padding: 8px 15px; width: auto; font-size: 0.8rem; float: right;}
+        .btn-reset:hover { background: #ef4444; color: white; }
+        
+        #status-box { margin-top: 15px; font-family: monospace; font-size: 0.85rem; color: var(--text-muted); clear: both;}
+    </style>
+</head>
+<body>
+
+    <div class="matrix-container">
+        <h2>Secure Grievance Drop-Box</h2>
+        <div class="warning-text">
+            <strong>Zero-Knowledge Protocol Active.</strong><br>
+            Your identity is tied to cryptographic keys stored in this browser. Do not clear your cache, or you will lose access to this secure chat thread.
+        </div>
+        
+        <div id="chatInterface" style="display: none;">
+            <div class="chat-log" id="chatLog"></div>
+        </div>
+
+        <textarea id="grievanceText" placeholder="Write your message here..."></textarea>
+        
+        <button id="submitBtn" onclick="processAndSubmit()">ENCRYPT & SEND MESSAGE</button>
+        <button id="checkBtn" class="btn-check" onclick="pollForReplies()" style="display: none;">POLL FOR ADMIN UPDATES</button>
+
+        <button onclick="resetVault()" class="btn-reset">RESET LOCAL VAULT</button>
+        <div id="status-box">Status: Initializing Cryptography Matrix...</div>
+    </div>
+
+    <script>
+        // Global variables for the Student's session
+        let studentKeys = null;
+        let adminPublicKey = null;
+        let activeGrievanceId = null;
+
+        // --- Utilities ---
+        function bufferToBase64(buffer) {
+            let binary = '';
+            const bytes = new Uint8Array(buffer);
+            for (let i = 0; i < bytes.byteLength; i++) {
+                binary += String.fromCharCode(bytes[i]);
+            }
+            return window.btoa(binary);
+        }
+        function base64ToBuffer(base64) {
+            const binaryString = window.atob(base64);
+            const bytes = new Uint8Array(binaryString.length);
+            for (let i = 0; i < binaryString.length; i++) {
+                bytes[i] = binaryString.charCodeAt(i);
+            }
+            return bytes.buffer;
+        }
+        function log(msg, color="#9ca3af") {
+            const sb = document.getElementById('status-box');
+            sb.innerText = msg;
+            sb.style.color = color;
+        }
+
+        // Wipe local storage
+        function resetVault() {
+            if(confirm("This will destroy your local cryptographic keys. You will lose access to this current ticket permanently. Continue?")) {
+                localStorage.removeItem('samarth_rsa_priv');
+                localStorage.removeItem('samarth_rsa_pub');
+                localStorage.removeItem('samarth_chat_history'); // Clear saved history too
+                location.reload();
+            }
+        }
+
+        // --- HYBRID ENCRYPTION ENGINE ---
+        async function hybridEncrypt(publicKey, plainText) {
+            const encoder = new TextEncoder();
+            const data = encoder.encode(plainText);
+
+            // Generate a one-time AES key for unlimited size payload
+            const aesKey = await window.crypto.subtle.generateKey(
+                { name: "AES-GCM", length: 256 }, true, ["encrypt"]
+            );
+
+            // Encrypt data with AES
+            const iv = window.crypto.getRandomValues(new Uint8Array(12));
+            const encryptedData = await window.crypto.subtle.encrypt(
+                { name: "AES-GCM", iv: iv }, aesKey, data
+            );
+
+            // Encrypt the AES key with RSA
+            const exportedAesKey = await window.crypto.subtle.exportKey("raw", aesKey);
+            const encryptedAesKey = await window.crypto.subtle.encrypt(
+                { name: "RSA-OAEP" }, publicKey, exportedAesKey
+            );
+
+            // Return packaged hybrid format: AES_KEY.IV.DATA
+            return bufferToBase64(encryptedAesKey) + "." + bufferToBase64(iv) + "." + bufferToBase64(encryptedData);
+        }
+
+        async function hybridDecrypt(privateKey, packagedPayload) {
+            const parts = packagedPayload.split(".");
+            // Fallback for legacy RSA-only messages from older tests
+            if (parts.length !== 3) {
+                const encryptedBuffer = base64ToBuffer(packagedPayload);
+                const decryptedBuffer = await window.crypto.subtle.decrypt(
+                    { name: "RSA-OAEP" }, privateKey, encryptedBuffer
+                );
+                return new TextDecoder().decode(decryptedBuffer);
+            }
+
+            const encryptedAesKey = base64ToBuffer(parts[0]);
+            const iv = base64ToBuffer(parts[1]);
+            const encryptedData = base64ToBuffer(parts[2]);
+
+            // Unpack AES Key
+            const exportedAesKey = await window.crypto.subtle.decrypt(
+                { name: "RSA-OAEP" }, privateKey, encryptedAesKey
+            );
+            const aesKey = await window.crypto.subtle.importKey(
+                "raw", exportedAesKey, { name: "AES-GCM" }, false, ["decrypt"]
+            );
+
+            // Decrypt Payload
+            const decryptedData = await window.crypto.subtle.decrypt(
+                { name: "AES-GCM", iv: iv }, aesKey, encryptedData
+            );
+
+            return new TextDecoder().decode(decryptedData);
+        }
+
+        // --- Initialization ---
+        window.onload = async () => {
+            await fetchAdminConfig();
+            loadLocalIdentity();
+        };
+
+        async function fetchAdminConfig() {
+            try {
+                const res = await fetch('/api/v1/grievance/crypto/config');
+                const data = await res.json();
+                adminPublicKey = await window.crypto.subtle.importKey(
+                    "jwk", data.public_key,
+                    { name: "RSA-OAEP", hash: "SHA-256" }, true, ["encrypt"]
+                );
+                log("Server Public Key loaded. Ready.");
+            } catch(e) {
+                log("Failed to connect to Samarth Core API.", "#ef4444");
+            }
+        }
+
+        async function loadLocalIdentity() {
+            const savedPriv = localStorage.getItem('samarth_rsa_priv');
+            const savedPub = localStorage.getItem('samarth_rsa_pub');
+            const savedHistory = localStorage.getItem('samarth_chat_history');
+
+            if (savedPriv && savedPub) {
+                log("Existing secure identity found.");
+                activeGrievanceId = window.btoa(savedPub);
+                
+                studentKeys = {
+                    privateKey: await window.crypto.subtle.importKey(
+                        "jwk", JSON.parse(savedPriv),
+                        { name: "RSA-OAEP", hash: "SHA-256" }, true, ["decrypt"]
+                    )
+                };
+
+                document.getElementById('chatInterface').style.display = "block";
+                document.getElementById('checkBtn').style.display = "block";
+                document.getElementById('submitBtn').innerText = "ENCRYPT & APPEND REPLY";
+                
+                // Load local chat history so thread persists across browser reloads
+                if (savedHistory) {
+                    document.getElementById('chatLog').innerHTML = savedHistory;
+                }
+
+                pollForReplies(); 
+            }
+        }
+
+        // --- Core Functions ---
+        async function processAndSubmit() {
+            const textInput = document.getElementById('grievanceText').value.trim();
+            if (!textInput) return alert("Message cannot be empty.");
+            
+            document.getElementById('submitBtn').disabled = true;
+            log("Hybrid Encrypting message payload...", "#f59e0b");
+
+            try {
+                if (!studentKeys || !activeGrievanceId) {
+                    log("Generating new 2048-bit RSA identity...", "#f59e0b");
+                    const keyPair = await window.crypto.subtle.generateKey(
+                        { name: "RSA-OAEP", modulusLength: 2048, publicExponent: new Uint8Array([1, 0, 1]), hash: "SHA-256" },
+                        true, ["encrypt", "decrypt"]
+                    );
+                    studentKeys = keyPair;
+
+                    const pubJwk = await window.crypto.subtle.exportKey("jwk", keyPair.publicKey);
+                    const privJwk = await window.crypto.subtle.exportKey("jwk", keyPair.privateKey);
+                    
+                    const pubString = JSON.stringify(pubJwk);
+                    localStorage.setItem('samarth_rsa_pub', pubString);
+                    localStorage.setItem('samarth_rsa_priv', JSON.stringify(privJwk));
+                    activeGrievanceId = window.btoa(pubString); 
+                }
+
+                const chatLogDiv = document.getElementById('chatLog');
+                const timestamp = new Date().toLocaleString();
+                const newMsgHtml = `<div class="msg-student"><strong>[You]</strong> ${timestamp}<br>${textInput}</div>`;
+                chatLogDiv.innerHTML += newMsgHtml;
+                
+                const fullHistoryText = chatLogDiv.innerHTML;
+                localStorage.setItem('samarth_chat_history', fullHistoryText); // Save locally
+
+                // USE NEW HYBRID ENCRYPTION (Infinite Size)
+                const encryptedMessageBase64 = await hybridEncrypt(adminPublicKey, fullHistoryText);
+
+                const isNew = document.getElementById('checkBtn').style.display === "none";
+                const endpoint = isNew ? '/api/v1/grievance/submit' : '/api/v1/grievance/student/reply';
+
+                const res = await fetch(endpoint, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({
+                        grievance_id: activeGrievanceId,
+                        encrypted_message: encryptedMessageBase64
+                    })
+                });
+
+                if (res.ok) {
+                    log("Message securely encrypted and sent to server.", "#10b981");
+                    document.getElementById('grievanceText').value = ""; 
+                    document.getElementById('chatInterface').style.display = "block";
+                    document.getElementById('checkBtn').style.display = "block";
+                    document.getElementById('submitBtn').innerText = "ENCRYPT & APPEND REPLY";
+                } else {
+                    throw new Error("Server rejected message.");
+                }
+
+            } catch (err) {
+                log("Error: " + err.message, "#ef4444");
+                console.error(err);
+            } finally {
+                document.getElementById('submitBtn').disabled = false;
+            }
+        }
+
+        async function pollForReplies() {
+            if (!activeGrievanceId || !studentKeys) return;
+            
+            const btn = document.getElementById('checkBtn');
+            btn.disabled = true;
+            btn.innerText = "CHECKING DATABASE...";
+            log("Polling server for encrypted updates...", "#f59e0b");
+
+            try {
+                const safeUrlId = encodeURIComponent(activeGrievanceId);
+                const res = await fetch(`/api/v1/grievance/status/${safeUrlId}`);
+                
+                if (res.status === 404) throw new Error("Ticket not found on server.");
+                if (!res.ok) throw new Error(`Server returned status ${res.status}`);
+                
+                const data = await res.json();
+
+                if (!data.encrypted_response) {
+                    log("No new updates from Administration yet.", "#9ca3af");
+                } else {
+                    log("Hybrid Encrypted response found. Decrypting...", "#f59e0b");
+                    
+                    try {
+                        // USE NEW HYBRID DECRYPTION
+                        const adminMessage = await hybridDecrypt(studentKeys.privateKey, data.encrypted_response);
+
+                        const chatLogDiv = document.getElementById('chatLog');
+                        if (!chatLogDiv.innerHTML.includes(adminMessage)) {
+                            const timestamp = new Date().toLocaleString();
+                            chatLogDiv.innerHTML += `<div class="msg-admin"><strong>[Admin Reply]</strong> ${timestamp}<br>${adminMessage}</div>`;
+                            
+                            // Save updated history locally
+                            localStorage.setItem('samarth_chat_history', chatLogDiv.innerHTML);
+                            log("New message decrypted.", "#10b981");
+                        } else {
+                            log("You are up to date.", "#10b981");
+                        }
+                    } catch (decryptErr) {
+                        throw new Error("Decryption failed. Please 'Reset Local Vault' and start a completely fresh ticket to clear out old incompatible tests.");
+                    }
+                }
+            } catch (err) {
+                log("Error checking status: " + err.message, "#ef4444");
+            } finally {
+                btn.disabled = false;
+                btn.innerText = "POLL FOR ADMIN UPDATES";
+            }
+        }
+    </script>
+</body>
+</html>

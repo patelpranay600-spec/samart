@@ -1,0 +1,134 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Samarth - My Attendance</title>
+    <style>
+        :root { --bg-dark: #0f172a; --surface: #1e293b; --surface-hover: #334155; --accent: #38bdf8; --success: #4ade80; --text-main: #f8fafc; --text-muted: #94a3b8; }
+        * { margin: 0; padding: 0; box-sizing: border-box; font-family: 'Segoe UI', Tahoma, sans-serif; }
+        body { background-color: var(--bg-dark); color: var(--text-main); display: flex; height: 100vh; }
+
+        .sidebar { width: 250px; background-color: var(--surface); padding: 20px; display: flex; flex-direction: column; border-right: 1px solid #334155; }
+        .sidebar h2 { color: var(--accent); margin-bottom: 40px; font-size: 1.5rem; letter-spacing: 1px; }
+        .nav-item { padding: 15px; margin-bottom: 10px; border-radius: 8px; color: var(--text-muted); text-decoration: none; transition: 0.3s; font-weight: bold; }
+        .nav-item:hover, .nav-item.active { background-color: var(--surface-hover); color: var(--accent); }
+
+        .main-content { flex-grow: 1; padding: 40px; overflow-y: auto; }
+        .header-flex { display: flex; justify-content: space-between; align-items: center; margin-bottom: 30px; }
+        .header-flex h1 { font-weight: 300; }
+        .summary-pill { background: var(--surface-hover); padding: 8px 15px; border-radius: 8px; font-size: 0.9rem; color: var(--success); font-weight: bold; border: 1px solid #334155; }
+
+        .table-container { background: var(--surface); border-radius: 12px; border: 1px solid #334155; overflow: hidden; }
+        table { width: 100%; border-collapse: collapse; text-align: left; }
+        th { background: rgba(0,0,0,0.2); padding: 20px; color: var(--text-muted); font-weight: 600; font-size: 0.9rem; text-transform: uppercase; letter-spacing: 1px; }
+        td { padding: 20px; border-bottom: 1px solid #334155; color: var(--text-main); }
+        tr:hover td { background: rgba(255,255,255,0.02); }
+        .status-badge { background: rgba(74, 222, 128, 0.1); color: var(--success); padding: 6px 12px; border-radius: 20px; font-size: 0.85rem; font-weight: bold; border: 1px solid rgba(74, 222, 128, 0.2); }
+    </style>
+</head>
+<body>
+
+    <div class="sidebar">
+        <h2>SAMARTH_</h2>
+        <a href="index.html" class="nav-item">← Back to Dashboard</a>
+        <a href="my-attendance.html" class="nav-item active">My Attendance</a>
+    </div>
+
+    <div class="main-content">
+        <div class="header-flex">
+            <h1>Personal <span>Attendance History</span></h1>
+            <div id="summary" class="summary-pill">Total Classes Attended: 0</div>
+        </div>
+
+        <div class="table-container">
+            <table>
+                <thead>
+                    <tr>
+                        <th>Date & Time</th>
+                        <th>Course Details</th>
+                        <th>Status</th>
+                    </tr>
+                </thead>
+                <tbody id="tableBody">
+                    <tr><td colspan="3" style="text-align: center; padding: 40px;">Fetching your records...</td></tr>
+                </tbody>
+            </table>
+        </div>
+    </div>
+
+<script>
+    const API_BASE_URL = "/api/v1/attendance";
+
+    async function fetchAttendanceHistory() {
+        // Find the table body where we inject the rows
+        // (Change 'tbody' if your table has a specific ID like document.getElementById('historyTable'))
+        const tableBody = document.querySelector("tbody"); 
+        
+        // 1. Grab the security token from local storage
+        const sessionData = JSON.parse(localStorage.getItem('samarth_session'));
+
+        if (!sessionData || !sessionData.token) {
+            tableBody.innerHTML = `<tr><td colspan="3" style="color: #ef4444; text-align: center; padding: 20px;">Authentication Error: Please log in again.</td></tr>`;
+            return;
+        }
+
+        try {
+            // 2. Fetch the data SECURELY using the token
+            const response = await fetch(`${API_BASE_URL}/student/history`, {
+                method: 'GET',
+                headers: {
+                    'Authorization': `Bearer ${sessionData.token}`,
+                    'Content-Type': 'application/json'
+                }
+            });
+
+            const result = await response.json();
+
+            if (response.ok) {
+                // 3. Clear out the red error message
+                tableBody.innerHTML = ""; 
+
+                // If no records exist yet
+                if (result.data.length === 0) {
+                    tableBody.innerHTML = `<tr><td colspan="3" style="text-align: center; padding: 20px; color: #94a3b8;">No attendance records found yet. Scan a QR code to get started!</td></tr>`;
+                    return;
+                }
+
+                // Update the green counter badge at the top (if you have an ID for it)
+                const counterBadge = document.querySelector('.badge') || document.getElementById('totalClasses');
+                if (counterBadge) {
+                    counterBadge.innerText = `Total Classes Attended: ${result.total_attended}`;
+                }
+
+                // 4. Inject the real database rows into your table!
+                result.data.forEach(record => {
+                    const row = document.createElement('tr');
+                    
+                    // Style the table cells to match your dark theme
+                    row.innerHTML = `
+                        <td style="padding: 15px; border-bottom: 1px solid #334155; color: #f8fafc;">${record.date}</td>
+                        <td style="padding: 15px; border-bottom: 1px solid #334155; color: #f8fafc;">Course ID: ${record.course_id}</td>
+                        <td style="padding: 15px; border-bottom: 1px solid #334155;">
+                            <span style="background: rgba(74, 222, 128, 0.1); color: #4ade80; padding: 5px 10px; border-radius: 20px; font-size: 0.85rem; font-weight: bold;">
+                                ${record.status}
+                            </span>
+                        </td>
+                    `;
+                    tableBody.appendChild(row);
+                });
+
+            } else {
+                throw new Error(result.detail || "Failed to fetch records from server.");
+            }
+
+        } catch (error) {
+            tableBody.innerHTML = `<tr><td colspan="3" style="color: #ef4444; text-align: center; padding: 20px;">❌ Error: ${error.message}</td></tr>`;
+        }
+    }
+
+    // Run the fetch function the second the page loads
+    window.onload = fetchAttendanceHistory;
+</script>
+</body>
+</html>

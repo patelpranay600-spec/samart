@@ -1,0 +1,583 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Campus Canteen - SAMARTH OS</title>
+    
+    <!-- Premium Font -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+    
+    <!-- Professional Vector Icons & QR Generator -->
+    <script src="https://unpkg.com/lucide@latest"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
+
+    <style>
+        :root {
+            --bg-dark: #0b1120;
+            --surface: #131c2f;
+            --surface-hover: #1e293b;
+            --surface-glass: rgba(19, 28, 47, 0.75);
+            --accent: #38bdf8;
+            --accent-glow: rgba(56, 189, 248, 0.2);
+            --success: #10b981;
+            --text-main: #f8fafc;
+            --text-muted: #94a3b8;
+            --border-color: rgba(255, 255, 255, 0.08);
+            --veg: #10b981;
+            --nonveg: #ef4444;
+            --font-family: 'Outfit', system-ui, sans-serif;
+        }
+
+        * { margin: 0; padding: 0; box-sizing: border-box; font-family: var(--font-family); }
+        
+        body { 
+            background-color: var(--bg-dark); 
+            background-image: radial-gradient(circle at top right, rgba(56, 189, 248, 0.05), transparent 50%);
+            color: var(--text-main); 
+            display: flex; 
+            flex-direction: column; 
+            align-items: center; 
+            min-height: 100vh; 
+            padding-bottom: 120px;
+        }
+        
+        /* --- Header --- */
+        .header-container { 
+            width: 100%; 
+            background: var(--surface-glass); 
+            backdrop-filter: blur(12px);
+            -webkit-backdrop-filter: blur(12px);
+            padding: 15px 20px; 
+            border-bottom: 1px solid var(--border-color); 
+            display: flex; 
+            justify-content: center; 
+            position: sticky; 
+            top: 0; 
+            z-index: 50;
+        }
+        .header { 
+            width: 100%; 
+            max-width: 800px; 
+            display: flex; 
+            align-items: center; 
+            gap: 15px;
+        }
+        .header img { 
+            height: 40px; 
+            background: #ffffff; 
+            padding: 4px; 
+            border-radius: 8px;
+        }
+        .content-wrapper { 
+            padding: 25px 20px; 
+            width: 100%; 
+            max-width: 800px; 
+            display: flex; 
+            flex-direction: column; 
+        }
+
+        /* --- Blinkit-Style Grid Layout --- */
+        .menu-container { 
+            display: grid; 
+            grid-template-columns: repeat(auto-fill, minmax(160px, 1fr)); 
+            gap: 20px; 
+            width: 100%;
+        }
+
+        .menu-item { 
+            background: var(--surface); 
+            border-radius: 16px; 
+            border: 1px solid var(--border-color); 
+            display: flex; 
+            flex-direction: column;
+            overflow: hidden; 
+            position: relative;
+            transition: transform 0.3s ease, box-shadow 0.3s ease;
+        }
+
+        .menu-item:hover {
+            transform: translateY(-4px);
+            box-shadow: 0 10px 25px rgba(0,0,0,0.4), 0 0 15px var(--accent-glow);
+            border-color: rgba(56, 189, 248, 0.3);
+        }
+
+        .item-img-wrapper {
+            width: 100%;
+            height: 140px;
+            position: relative;
+            background: #1e293b;
+        }
+
+        .item-image { 
+            width: 100%; 
+            height: 100%; 
+            object-fit: cover; 
+        }
+
+        /* Standard Indian Veg/Non-Veg Box */
+        .diet-indicator {
+            position: absolute;
+            top: 10px;
+            right: 10px;
+            width: 16px;
+            height: 16px;
+            background: white;
+            border-radius: 4px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            padding: 2px;
+        }
+        .diet-indicator.veg { border: 2px solid var(--veg); }
+        .diet-indicator.nonveg { border: 2px solid var(--nonveg); }
+        .diet-dot { width: 8px; height: 8px; border-radius: 50%; }
+        .diet-indicator.veg .diet-dot { background: var(--veg); }
+        .diet-indicator.nonveg .diet-dot { background: var(--nonveg); }
+
+        .item-details { 
+            padding: 15px; 
+            display: flex;
+            flex-direction: column;
+            flex-grow: 1;
+            justify-content: space-between;
+        }
+        
+        .item-details h3 { 
+            font-size: 1.05rem; 
+            font-weight: 600;
+            line-height: 1.3;
+            margin-bottom: 4px;
+            color: var(--text-main);
+            display: -webkit-box;
+            -webkit-line-clamp: 2;
+            -webkit-box-orient: vertical;
+            overflow: hidden;
+        }
+        
+        .item-category {
+            font-size: 0.8rem;
+            color: var(--text-muted);
+            margin-bottom: 12px;
+        }
+
+        .price-action-row {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-top: auto;
+        }
+
+        .price { 
+            font-weight: 700; 
+            color: var(--text-main); 
+            font-size: 1.1rem; 
+        }
+
+        /* --- Smart Add Button --- */
+        .add-btn { 
+            background: rgba(56, 189, 248, 0.1); 
+            color: var(--accent); 
+            border: 1px solid var(--accent); 
+            padding: 6px 18px; 
+            border-radius: 8px; 
+            font-weight: 700; 
+            cursor: pointer; 
+            transition: all 0.2s ease;
+            font-size: 0.9rem;
+        }
+        .add-btn:hover {
+            background: var(--accent);
+            color: #000;
+        }
+
+        .qty-selector { 
+            display: flex; 
+            align-items: center; 
+            justify-content: space-between; 
+            background: var(--accent); 
+            border-radius: 8px; 
+            width: 75px; 
+            height: 32px; 
+            overflow: hidden;
+            box-shadow: 0 4px 10px rgba(56, 189, 248, 0.2);
+        }
+        .qty-selector button { 
+            background: transparent; 
+            color: #0b1120; 
+            border: none; 
+            width: 25px; 
+            height: 100%; 
+            font-weight: 800; 
+            font-size: 1.1rem; 
+            cursor: pointer;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+        }
+        .qty-selector button:hover { background: rgba(0,0,0,0.1); }
+        .qty-selector span { 
+            color: #0b1120; 
+            font-weight: 800; 
+            font-size: 0.95rem; 
+        }
+
+        /* --- Payment Modal --- */
+        .modal-overlay { 
+            position: fixed; top: 0; left: 0; width: 100%; height: 100%; 
+            background: rgba(0,0,0,0.6); backdrop-filter: blur(4px);
+            display: none; justify-content: center; align-items: flex-end; z-index: 200; 
+        }
+        .payment-modal { 
+            background: var(--surface); width: 100%; max-width: 500px; 
+            border-radius: 24px 24px 0 0; padding: 35px 30px; text-align: center; 
+            transform: translateY(100%); transition: transform 0.4s cubic-bezier(0.175, 0.885, 0.32, 1.275); 
+            border-top: 1px solid var(--border-color);
+        }
+        .payment-modal.open { transform: translateY(0); }
+        
+        .qr-container { 
+            background: white; padding: 15px; border-radius: 16px; 
+            display: inline-block; margin: 20px 0; border: 4px solid var(--accent); 
+        }
+
+        /* --- Cart Bar --- */
+        .cart-bar { 
+            position: fixed; bottom: 0; left: 0; width: 100%; 
+            background: var(--success); 
+            padding: 16px 25px; 
+            display: flex; justify-content: space-between; align-items: center; 
+            z-index: 100; transform: translateY(100%); transition: transform 0.4s ease; 
+            box-shadow: 0 -10px 25px rgba(16, 185, 129, 0.25);
+            cursor: pointer;
+        }
+        .cart-bar.active { transform: translateY(0); }
+        .cart-info p { color: rgba(0,0,0,0.7); font-size: 0.85rem; font-weight: 600; text-transform: uppercase; letter-spacing: 0.5px;}
+        .cart-info h2 { color: #000; font-size: 1.3rem; font-weight: 800;}
+        .checkout-btn { 
+            background: transparent; color: #000; border: none; 
+            font-weight: 800; font-size: 1.1rem; display: flex; align-items: center; gap: 8px;
+        }
+
+        /* --- Tracking Pipeline --- */
+        #trackingScreen { display: none; align-items: center; text-align: center; margin-top: 20px;}
+        .order-number { font-size: 2.5rem; color: var(--accent); font-weight: 800; margin: 10px 0; letter-spacing: 2px;}
+        
+        .eta-box { 
+            background: rgba(56, 189, 248, 0.05); border: 1px solid rgba(56, 189, 248, 0.3); 
+            padding: 20px; border-radius: 16px; margin: 25px 0; width: 100%;
+        }
+        .eta-box p { color: var(--accent); font-weight: 600; text-transform: uppercase; font-size: 0.85rem; letter-spacing: 1px;}
+        .eta-time { font-size: 3rem; color: white; font-weight: 800; font-variant-numeric: tabular-nums; margin-top: 5px;}
+
+        .tracker-pipeline { width: 100%; margin-top: 20px; position: relative; text-align: left;}
+        .track-step { display: flex; align-items: center; gap: 20px; margin-bottom: 35px; opacity: 0.4; transition: all 0.4s ease;}
+        .track-step.active { opacity: 1; transform: translateX(5px); }
+        
+        .step-icon { 
+            width: 48px; height: 48px; border-radius: 50%; background: var(--surface); 
+            border: 2px solid #334155; display: flex; justify-content: center; align-items: center; 
+            z-index: 2; position: relative; transition: all 0.4s ease; color: var(--text-muted);
+        }
+        .track-step.active .step-icon { 
+            background: var(--success); border-color: var(--success); color: #0b1120;
+            box-shadow: 0 0 15px rgba(16, 185, 129, 0.4);
+        }
+        
+        .step-text h4 { font-size: 1.1rem; font-weight: 700; color: var(--text-main); margin-bottom: 2px;}
+        .step-text p { font-size: 0.85rem; color: var(--text-muted);}
+        
+        .pipeline-line { position: absolute; left: 23px; top: 25px; bottom: 50px; width: 2px; background: #334155; z-index: 1;}
+    </style>
+</head>
+<body>
+
+    <div class="header-container">
+        <div class="header">
+            <img src="image_7f8242.jpg" alt="IPS Logo" onerror="this.src='https://placehold.co/100x100/ffffff/0b1120?text=IPS'">
+            <div>
+                <h1 style="color: var(--text-main); font-size: 1.2rem; margin-bottom: 2px; font-weight: 700;">IPS Academy Canteen</h1>
+                <p style="color: var(--accent); font-size: 0.75rem; letter-spacing: 1px; font-weight: 600; display: flex; align-items: center; gap: 4px;">
+                    <i data-lucide="zap" style="width: 12px; height: 12px; fill: var(--accent);"></i> SAMAGRA DIGITAL MESS
+                </p>
+            </div>
+        </div>
+    </div>
+
+    <!-- MAIN MENU -->
+    <div id="menuScreen" class="content-wrapper">
+        <div class="menu-container" id="menuList">
+            <!-- Dynamic JS Items go here -->
+        </div>
+    </div>
+
+    <!-- FLOATING CART -->
+    <div class="cart-bar" id="cartBar" onclick="openPaymentModal()">
+        <div class="cart-info">
+            <p><span id="cartCount">0</span> ITEM(S)</p>
+            <h2>₹<span id="cartTotal">0</span></h2>
+        </div>
+        <button class="checkout-btn">
+            Proceed to Pay <i data-lucide="chevron-right"></i>
+        </button>
+    </div>
+
+    <!-- PAYMENT MODAL -->
+    <div class="modal-overlay" id="paymentOverlay">
+        <div class="payment-modal" id="paymentModal">
+            <h2 style="color: white; margin-bottom: 5px; font-weight: 700;">Complete Payment</h2>
+            <p style="color: var(--text-muted); font-size: 0.95rem;">Amount to pay: <b style="color: var(--success); font-size: 1.1rem;">₹<span id="modalTotal"></span></b></p>
+            
+            <div class="qr-container" id="qrcode"></div>
+            <p style="font-size: 0.85rem; color: var(--text-muted); margin-bottom: 25px; display: flex; align-items: center; justify-content: center; gap: 6px;">
+                <i data-lucide="smartphone-nfc" style="width: 16px; height: 16px;"></i> Scan with any UPI app
+            </p>
+            
+            <button onclick="processCheckout()" style="background: var(--success); color: #000; width: 100%; padding: 16px; border: none; border-radius: 12px; font-size: 1.1rem; font-weight: 700; cursor: pointer; display: flex; align-items: center; justify-content: center; gap: 8px;">
+                I have paid (Verify Order) <i data-lucide="check-circle" style="width: 20px; height: 20px;"></i>
+            </button>
+            <button onclick="closePaymentModal()" style="background: transparent; color: var(--text-muted); font-weight: 600; border: none; margin-top: 15px; cursor: pointer; padding: 10px;">Cancel</button>
+        </div>
+    </div>
+
+    <!-- ORDER TRACKING PIPELINE -->
+    <div id="trackingScreen" class="content-wrapper">
+        <div style="width: 60px; height: 60px; background: rgba(16, 185, 129, 0.1); border-radius: 50%; display: flex; align-items: center; justify-content: center; margin-bottom: 10px;">
+            <i data-lucide="check" style="color: var(--success); width: 35px; height: 35px;"></i>
+        </div>
+        <h2 style="color: white; font-weight: 700;">Order Placed!</h2>
+        <div class="order-number" id="displayOrderId">#----</div>
+        
+        <div class="eta-box">
+            <p>Estimated Ready Time</p>
+            <div class="eta-time" id="countdownTimer">00:00</div>
+        </div>
+
+        <div class="tracker-pipeline">
+            <div class="pipeline-line"></div>
+            
+            <div class="track-step active" id="step1">
+                <div class="step-icon"><i data-lucide="receipt"></i></div>
+                <div class="step-text">
+                    <h4>Sent to Kitchen</h4>
+                    <p>Order received and confirmed</p>
+                </div>
+            </div>
+            
+            <div class="track-step" id="step2">
+                <div class="step-icon"><i data-lucide="chef-hat"></i></div>
+                <div class="step-text">
+                    <h4>Preparing Food</h4>
+                    <p>Your meal is being cooked</p>
+                </div>
+            </div>
+            
+            <div class="track-step" id="step3">
+                <div class="step-icon"><i data-lucide="shopping-bag"></i></div>
+                <div class="step-text">
+                    <h4>Ready for Pickup</h4>
+                    <p>Collect your order from the counter</p>
+                </div>
+            </div>
+        </div>
+        
+        <button onclick="location.reload()" style="background: transparent; color: var(--text-muted); border: 2px solid #334155; padding: 14px 30px; border-radius: 12px; font-weight: 600; margin-top: 30px; cursor: pointer; transition: 0.3s;">Place Another Order</button>
+    </div>
+
+    <script>
+        // Initialize vector icons
+        lucide.createIcons();
+
+        const API_BASE_URL = "/api/v1/canteen"; 
+        let menuData = [];
+        let cart = {}; 
+        let countdownInterval;
+
+        // Ask for notification permissions for order ready alert
+        document.addEventListener('DOMContentLoaded', () => {
+            if ("Notification" in window && Notification.permission !== "granted" && Notification.permission !== "denied") {
+                Notification.requestPermission();
+            }
+        });
+
+        // Load Menu from API
+        async function loadMenu() {
+            try {
+                const response = await fetch(`${API_BASE_URL}/menu?t=${Date.now()}`);
+                const data = await response.json();
+                menuData = data.menu;
+                renderMenu();
+            } catch (err) {
+                // Fallback UI if API fails
+                document.getElementById('menuList').innerHTML = `
+                    <div style="grid-column: 1 / -1; text-align: center; padding: 40px; color: var(--text-muted);">
+                        <i data-lucide="wifi-off" style="width: 40px; height: 40px; margin-bottom: 10px;"></i>
+                        <p>Failed to load menu. Ensure the backend is running.</p>
+                    </div>`;
+                lucide.createIcons();
+            }
+        }
+
+        // Render UI
+        function renderMenu() {
+            const container = document.getElementById('menuList');
+            container.innerHTML = '';
+            
+            menuData.forEach(item => {
+                const dietIndicatorClass = item.is_veg ? 'veg' : 'nonveg';
+                const img = item.image_url || "https://placehold.co/300x300/1e293b/94a3b8?text=Food+Item";
+                const qty = cart[item.id] ? cart[item.id].qty : 0;
+                
+                let buttonHtml = qty === 0 
+                    ? `<button class="add-btn" onclick="updateQty(${item.id}, '${item.name}', ${item.price}, 1)">ADD</button>`
+                    : `<div class="qty-selector"><button onclick="updateQty(${item.id}, '${item.name}', ${item.price}, -1)">-</button><span>${qty}</span><button onclick="updateQty(${item.id}, '${item.name}', ${item.price}, 1)">+</button></div>`;
+                
+                container.innerHTML += `
+                    <div class="menu-item">
+                        <div class="item-img-wrapper">
+                            <img src="${img}" class="item-image" onerror="this.src='https://placehold.co/300x300/1e293b/94a3b8?text=Image'">
+                            <div class="diet-indicator ${dietIndicatorClass}"><div class="diet-dot"></div></div>
+                        </div>
+                        <div class="item-details">
+                            <div>
+                                <h3>${item.name}</h3>
+                                <p class="item-category">${item.category}</p>
+                            </div>
+                            <div class="price-action-row">
+                                <div class="price">₹${item.price}</div>
+                                ${buttonHtml}
+                            </div>
+                        </div>
+                    </div>`;
+            });
+            updateCartBar();
+        }
+
+        // Cart Logic
+        function updateQty(id, name, price, change) {
+            if (!cart[id]) cart[id] = { name: name, price: price, qty: 0 };
+            cart[id].qty += change;
+            if (cart[id].qty <= 0) delete cart[id];
+            
+            // Haptic feedback
+            if("vibrate" in navigator) navigator.vibrate(15);
+            
+            renderMenu(); 
+        }
+
+        function updateCartBar() {
+            let totalAmount = 0, totalItems = 0;
+            Object.values(cart).forEach(item => { totalAmount += (item.price * item.qty); totalItems += item.qty; });
+            document.getElementById('cartTotal').innerText = totalAmount;
+            document.getElementById('cartCount').innerText = totalItems;
+            
+            if (totalItems > 0) document.getElementById('cartBar').classList.add('active');
+            else document.getElementById('cartBar').classList.remove('active');
+        }
+
+        // --- PAYMENT & QR GENERATION ---
+        function openPaymentModal() {
+            let totalAmount = document.getElementById('cartTotal').innerText;
+            document.getElementById('modalTotal').innerText = totalAmount;
+            
+            document.getElementById('qrcode').innerHTML = "";
+            
+            // Official NPCI UPI String
+            const upiString = `upi://pay?pa=9201151736@ybl&pn=IPS%20Academy%20Canteen&am=${totalAmount}&cu=INR`;
+            
+            new QRCode(document.getElementById("qrcode"), {
+                text: upiString,
+                width: 180,
+                height: 180,
+                colorDark : "#0b1120",
+                colorLight : "#ffffff",
+                correctLevel : QRCode.CorrectLevel.H
+            });
+
+            document.getElementById('paymentOverlay').style.display = 'flex';
+            setTimeout(() => document.getElementById('paymentModal').classList.add('open'), 10);
+        }
+
+        function closePaymentModal() {
+            document.getElementById('paymentModal').classList.remove('open');
+            setTimeout(() => document.getElementById('paymentOverlay').style.display = 'none', 300);
+        }
+
+        async function processCheckout() {
+            const sessionString = localStorage.getItem('samarth_session');
+            if (!sessionString) return alert("Session expired. Please log in.");
+            const sessionData = JSON.parse(sessionString);
+
+            const itemsArray = Object.keys(cart).map(id => ({ id: parseInt(id), name: cart[id].name, price: cart[id].price, quantity: cart[id].qty }));
+            const totalAmount = parseFloat(document.getElementById('cartTotal').innerText);
+
+            try {
+                const response = await fetch(`${API_BASE_URL}/order`, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json', 'Authorization': `Bearer ${sessionData.token}` },
+                    body: JSON.stringify({ items: itemsArray, total_amount: totalAmount, payment_method: "UPI_QR" })
+                });
+
+                const data = await response.json();
+                if (response.ok) {
+                    closePaymentModal();
+                    document.getElementById('menuScreen').style.display = 'none';
+                    document.getElementById('cartBar').classList.remove('active');
+                    document.getElementById('trackingScreen').style.display = 'flex';
+                    document.getElementById('displayOrderId').innerText = `#${data.order_id}`;
+                    
+                    startLiveETA();
+                } else {
+                    alert("Order processing failed: " + data.detail);
+                }
+            } catch (err) {
+                alert("Network error. Ensure the backend is running.");
+            }
+        }
+
+        // --- LIVE ETA & TRACKING PIPELINE ---
+        function startLiveETA() {
+            let totalItems = parseInt(document.getElementById('cartCount').innerText);
+            let totalSeconds = (5 * 60) + (totalItems * 2 * 60); 
+
+            function updateDisplay() {
+                let minutes = Math.floor(totalSeconds / 60);
+                let seconds = totalSeconds % 60;
+                document.getElementById('countdownTimer').innerText = 
+                    `${minutes.toString().padStart(2, '0')}:${seconds.toString().padStart(2, '0')}`;
+            }
+
+            updateDisplay();
+            
+            countdownInterval = setInterval(() => {
+                totalSeconds--;
+                updateDisplay();
+
+                let totalInitialTime = (5 * 60) + (totalItems * 2 * 60);
+                
+                // Pipeline animation logic
+                if (totalSeconds < (totalInitialTime * 0.66) && !document.getElementById('step2').classList.contains('active')) {
+                    document.getElementById('step2').classList.add('active');
+                    if("vibrate" in navigator) navigator.vibrate(100);
+                }
+
+                if (totalSeconds <= 0) {
+                    clearInterval(countdownInterval);
+                    document.getElementById('countdownTimer').innerText = "READY";
+                    document.getElementById('step3').classList.add('active');
+                    if("vibrate" in navigator) navigator.vibrate([200, 100, 200, 100, 200]);
+                    
+                    if ("Notification" in window && Notification.permission === "granted") {
+                        new Notification("🍔 Order Ready!", { body: "Your food is ready for pickup!", icon: "image_7f8242.jpg" });
+                    }
+                }
+            }, 1000);
+        }
+
+        // Boot
+        window.onload = loadMenu;
+    </script>
+</body>
+</html>

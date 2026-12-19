@@ -1,0 +1,38 @@
+<!DOCTYPE html>
+<html>
+<head><title>Admin Key Generator</title></head>
+<body style="font-family: monospace; background: #111; color: #0f0; padding: 2rem;">
+    <h2>1. Generate Admin Key Pair</h2>
+    <button onclick="generateKeys()">Generate Fresh RSA-OAEP Keys</button>
+    <div id="output" style="margin-top: 20px; white-space: pre-wrap;"></div>
+
+    <script>
+        async function generateKeys() {
+            const output = document.getElementById('output');
+            output.innerText = "Generating 2048-bit keys...";
+            
+            const keyPair = await window.crypto.subtle.generateKey(
+                { name: "RSA-OAEP", modulusLength: 2048, publicExponent: new Uint8Array([1, 0, 1]), hash: "SHA-256" },
+                true, ["encrypt", "decrypt"]
+            );
+
+            const pubJwk = await window.crypto.subtle.exportKey("jwk", keyPair.publicKey);
+            const privJwk = await window.crypto.subtle.exportKey("jwk", keyPair.privateKey);
+
+            output.innerText = `
+[+] ACTION REQUIRED: Update your database with this NEW PUBLIC KEY.
+Go to your SQLite DB 'system_crypto_config' table and replace the 'public_key_jwk' column with this:
+
+${JSON.stringify(pubJwk, null, 2)}
+
+---------------------------------------------------
+
+[+] SAVE THIS PRIVATE KEY. The Admin needs it to decrypt messages. 
+(Copy and save this to a secure notepad file locally as admin_private_key.json)
+
+${JSON.stringify(privJwk, null, 2)}
+            `;
+        }
+    </script>
+</body>
+</html>

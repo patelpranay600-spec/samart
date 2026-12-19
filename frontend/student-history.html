@@ -1,0 +1,128 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>My Attendance History - SAMARTH</title>
+    <style>
+        :root {
+            --bg-dark: #0f172a; --surface: #1e293b; --accent: #38bdf8; 
+            --success: #4ade80; --text-main: #f8fafc; --text-muted: #94a3b8;
+        }
+
+        * { margin: 0; padding: 0; box-sizing: border-box; font-family: 'Segoe UI', Tahoma, sans-serif; }
+        body { background-color: var(--bg-dark); color: var(--text-main); display: flex; flex-direction: column; align-items: center; min-height: 100vh; padding: 20px; }
+
+        .header { text-align: center; margin-bottom: 20px; margin-top: 20px;}
+        .header h1 { color: var(--accent); font-size: 1.8rem; }
+        
+        .stats-card { background: var(--surface); padding: 15px; border-radius: 12px; border: 1px solid #334155; width: 100%; max-width: 500px; text-align: center; margin-bottom: 20px; }
+        .stats-card h2 { color: var(--success); font-size: 2rem; margin-bottom: 5px; }
+
+        .history-container { width: 100%; max-width: 500px; display: flex; flex-direction: column; gap: 10px; }
+        
+        .record-card { background: var(--surface); padding: 15px; border-radius: 8px; border-left: 4px solid var(--success); display: flex; justify-content: space-between; align-items: center; }
+        .record-info h3 { font-size: 1.1rem; color: white; margin-bottom: 3px; }
+        .record-info p { font-size: 0.85rem; color: var(--text-muted); }
+        .record-status { background: rgba(74, 222, 128, 0.1); color: var(--success); padding: 5px 10px; border-radius: 20px; font-size: 0.85rem; font-weight: bold; }
+
+        .error-msg { color: #ef4444; background: rgba(239, 68, 68, 0.1); padding: 15px; border-radius: 8px; text-align: center; display: none; width: 100%; max-width: 500px;}
+        .loading { text-align: center; color: var(--text-muted); margin-top: 20px; }
+        
+        .back-link { margin-top: 30px; color: var(--accent); text-decoration: none; font-size: 0.9rem; }
+    </style>
+</head>
+<body>
+
+    <div class="header">
+        <h1>Attendance History</h1>
+    </div>
+
+    <div class="stats-card">
+        <h2 id="totalAttended">0</h2>
+        <p style="color: var(--text-muted); font-size: 0.9rem;">Classes Attended</p>
+    </div>
+
+    <div id="errorBox" class="error-msg"></div>
+    <div id="loadingBox" class="loading">Fetching your records...</div>
+
+    <div class="history-container" id="historyList">
+        </div>
+
+    <a href="index.html" class="back-link">← Back to Dashboard</a>
+
+    <script>
+        const API_BASE_URL = "/api/v1/attendance";
+
+        async function fetchHistory() {
+            const sessionData = JSON.parse(localStorage.getItem('samarth_session'));
+
+            if (!sessionData || !sessionData.token) {
+                document.getElementById('loadingBox').style.display = 'none';
+                showError("Authentication Error: Please log in again.");
+                return;
+            }
+
+            try {
+                // Fetch securely using the student's JWT token
+                const response = await fetch(`${API_BASE_URL}/student/history`, {
+                    method: 'GET',
+                    headers: {
+                        'Authorization': `Bearer ${sessionData.token}`
+                    }
+                });
+
+                const result = await response.json();
+
+                if (response.ok) {
+                    renderHistory(result);
+                } else {
+                    throw new Error(result.detail || "Unable to fetch data from server.");
+                }
+
+            } catch (error) {
+                document.getElementById('loadingBox').style.display = 'none';
+                showError(error.message);
+            }
+        }
+
+        function renderHistory(data) {
+            document.getElementById('loadingBox').style.display = 'none';
+            document.getElementById('totalAttended').innerText = data.total_attended;
+
+            const listContainer = document.getElementById('historyList');
+            listContainer.innerHTML = ""; // Clear existing
+
+            if (data.data.length === 0) {
+                listContainer.innerHTML = `<p style="text-align:center; color: #94a3b8; margin-top: 20px;">No attendance records found.</p>`;
+                return;
+            }
+
+            // Loop through the data and build the UI cards
+            data.data.forEach(record => {
+                const card = document.createElement('div');
+                card.className = 'record-card';
+                card.innerHTML = `
+                    <div class="record-info">
+                        <h3>Course ID: ${record.course_id}</h3>
+                        <p>${record.date}</p>
+                    </div>
+                    <div class="record-status">
+                        ${record.status}
+                    </div>
+                `;
+                listContainer.appendChild(card);
+            });
+        }
+
+        function showError(msg) {
+            const errBox = document.getElementById('errorBox');
+            errBox.innerText = msg;
+            errBox.style.display = 'block';
+        }
+
+        // Auto-fetch when page loads
+        window.onload = fetchHistory;
+    </script>
+</body>
+</html>

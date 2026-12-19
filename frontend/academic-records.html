@@ -1,0 +1,326 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Samarth - Academic Records</title>
+    <style>
+        :root {
+            --bg-dark: #0f172a;
+            --surface: #1e293b;
+            --surface-hover: #334155;
+            --accent: #38bdf8;
+            --success: #4ade80;
+            --text-main: #f8fafc;
+            --text-muted: #94a3b8;
+        }
+
+        * { margin: 0; padding: 0; box-sizing: border-box; font-family: 'Segoe UI', Tahoma, sans-serif; }
+        body { background-color: var(--bg-dark); color: var(--text-main); display: flex; height: 100vh; }
+
+        /* Sidebar Navigation */
+        .sidebar { width: 250px; background-color: var(--surface); padding: 20px; display: flex; flex-direction: column; border-right: 1px solid #334155; }
+        .sidebar h2 { color: var(--accent); margin-bottom: 40px; font-size: 1.5rem; letter-spacing: 1px; }
+        .nav-item { padding: 15px; margin-bottom: 10px; border-radius: 8px; color: var(--text-muted); text-decoration: none; transition: 0.3s; font-weight: bold; }
+        .nav-item:hover, .nav-item.active { background-color: var(--surface-hover); color: var(--accent); }
+
+        /* Main Content Layout */
+        .main-content { flex-grow: 1; padding: 40px; overflow-y: auto; display: flex; flex-direction: column; gap: 30px; }
+        .header h1 { font-weight: 300; margin-bottom: 5px; }
+        .header span { color: var(--accent); font-weight: bold; }
+        
+        /* Two-Column Grid for UI */
+        .dashboard-grid { display: grid; grid-template-columns: 1fr 2fr; gap: 30px; }
+
+        /* Form & Panels */
+        .panel { background: var(--surface); padding: 25px; border-radius: 12px; border: 1px solid #334155; }
+        .panel h3 { color: var(--accent); margin-bottom: 20px; font-size: 1.2rem; border-bottom: 1px solid #334155; padding-bottom: 10px; }
+        
+        /* Inputs & Buttons */
+        .form-group { margin-bottom: 15px; }
+        .form-group label { display: block; margin-bottom: 5px; color: var(--text-muted); font-size: 0.9rem; }
+        input, select { width: 100%; background: var(--bg-dark); border: 1px solid #334155; color: white; padding: 12px; border-radius: 8px; font-size: 0.95rem; outline: none; transition: 0.2s; }
+        input:focus, select:focus { border-color: var(--accent); }
+        .row { display: flex; gap: 15px; }
+        .row > div { flex: 1; }
+        
+        button { background: var(--accent); color: #0f172a; border: none; padding: 12px; border-radius: 8px; font-weight: bold; cursor: pointer; transition: 0.2s; width: 100%; font-size: 1rem; margin-top: 10px; }
+        button:hover { background: #0284c7; color: white; }
+        .btn-outline { background: transparent; border: 1px solid var(--accent); color: var(--accent); }
+        .btn-outline:hover { background: rgba(56, 189, 248, 0.1); }
+
+        /* Table */
+        .table-container { overflow-x: auto; margin-top: 15px; border-radius: 8px; border: 1px solid #334155; background: var(--bg-dark); }
+        table { width: 100%; border-collapse: collapse; text-align: left; }
+        th { background: rgba(0,0,0,0.2); padding: 15px; color: var(--text-muted); font-weight: 600; font-size: 0.85rem; text-transform: uppercase; letter-spacing: 1px; }
+        td { padding: 15px; border-bottom: 1px solid #334155; color: var(--text-main); }
+        tr:last-child td { border-bottom: none; }
+        tr:hover td { background: rgba(255,255,255,0.02); }
+    </style>
+</head>
+<body>
+
+    <div class="sidebar">
+        <h2>SAMARTH_</h2>
+        <a href="index.html" class="nav-item">Dashboard Hub</a>
+        <a href="session-manager.html" class="nav-item">Session Manager</a>
+        <a href="attendance-dashboard.html" class="nav-item">Attendance Records</a>
+        <a href="academic-records.html" class="nav-item">Student Directory</a>
+        <a href="course-management.html" class="nav-item">Course Management</a>
+    </div>
+
+    <div class="main-content">
+        <div class="header">
+            <h1>Student <span>Directory & Registration</span></h1>
+            <p style="color: var(--text-muted);">Manage central enrollments across all departments and academic years.</p>
+        </div>
+
+        <div class="dashboard-grid">
+            
+            <div class="panel">
+                <h3>Register New Student</h3>
+                
+                <div class="form-group">
+                    <label>Full Name</label>
+                    <input type="text" id="regName" placeholder="e.g., John Doe">
+                </div>
+                
+                <div class="row">
+                    <div class="form-group">
+                        <label>Enrollment No.</label>
+                        <input type="text" id="regEnrollment" placeholder="e.g., CS-101">
+                    </div>
+                    <div class="form-group">
+                        <label>Initial Password</label>
+                        <input type="password" id="regPassword" placeholder="••••••••">
+                    </div>
+                </div>
+
+                <div class="form-group">
+                    <label>University Email</label>
+                    <input type="email" id="regEmail" placeholder="student@university.edu">
+                </div>
+
+                <div class="row">
+                    <div class="form-group">
+                        <label>Department</label>
+                        <select id="regDept">
+                            <option value="CSE">CSE</option>
+                            <option value="MECH">Mechanical</option>
+                            <option value="CIVIL">Civil</option>
+                        </select>
+                    </div>
+                    <div class="form-group">
+                        <label>Year</label>
+                        <select id="regYear">
+                            <option value="1">1st Year</option>
+                            <option value="2">2nd Year</option>
+                            <option value="3">3rd Year</option>
+                            <option value="4">4th Year</option>
+                        </select>
+                    </div>
+                    <div class="form-group">
+                        <label>Section</label>
+                        <select id="regSection">
+                            <option value="A">A</option>
+                            <option value="B">B</option>
+                            <option value="C">C</option>
+                        </select>
+                    </div>
+                </div>
+
+                <button onclick="registerStudent()">Register to System</button>
+                <div id="regStatus" style="margin-top: 15px; font-size: 0.9rem; text-align: center; display: none;"></div>
+            </div>
+
+            <div class="panel">
+                <div style="display: flex; justify-content: space-between; align-items: center;">
+                    <h3>Central Directory</h3>
+                    <div style="color: var(--accent); font-weight: bold; font-size: 0.9rem;" id="totalCount">Total: 0</div>
+                </div>
+                
+                <div class="row" style="margin-bottom: 20px; flex-wrap: wrap;">
+                    <div style="flex: 1; min-width: 120px;">
+                        <select id="filterDept">
+                            <option value="">All Depts</option>
+                            <option value="CSE">CSE</option>
+                            <option value="MECH">Mechanical</option>
+                            <option value="CIVIL">Civil</option>
+                        </select>
+                    </div>
+                    <div style="flex: 1; min-width: 120px;">
+                        <select id="filterYear">
+                            <option value="">All Years</option>
+                            <option value="1">1st Year</option>
+                            <option value="2">2nd Year</option>
+                            <option value="3">3rd Year</option>
+                            <option value="4">4th Year</option>
+                        </select>
+                    </div>
+                    <div style="flex: 1; min-width: 120px;">
+                        <select id="filterSection">
+                            <option value="">All Sections</option>
+                            <option value="A">Section A</option>
+                            <option value="B">Section B</option>
+                            <option value="C">Section C</option>
+                        </select>
+                    </div>
+                    <div style="flex: 1; min-width: 120px;">
+                        <button class="btn-outline" onclick="loadStudents()" style="margin-top: 0; padding: 12px;">Apply Filters</button>
+                    </div>
+                </div>
+
+                <div class="table-container">
+                    <table>
+                        <thead>
+                            <tr>
+                                <th>Enrollment</th>
+                                <th>Student Name</th>
+                                <th>Course Details</th>
+                            </tr>
+                        </thead>
+                        <tbody id="studentTableBody">
+                            <tr>
+                                <td colspan="3" style="text-align: center; color: var(--text-muted); padding: 30px;">Click Apply Filters to load directory.</td>
+                            </tr>
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+
+        </div>
+    </div>
+
+    <script>
+        const AUTH_API_URL = "/api/v1/auth";
+
+        // Load students immediately when the page opens
+        window.onload = loadStudents;
+
+        async function registerStudent() {
+            const statusDiv = document.getElementById('regStatus');
+            statusDiv.style.display = 'block';
+            statusDiv.style.color = "var(--text-muted)";
+            statusDiv.innerText = "Registering...";
+
+            const payload = {
+                full_name: document.getElementById('regName').value,
+                enrollment_number: document.getElementById('regEnrollment').value,
+                password: document.getElementById('regPassword').value,
+                email: document.getElementById('regEmail').value,
+                department: document.getElementById('regDept').value,
+                academic_year: parseInt(document.getElementById('regYear').value),
+                section: document.getElementById('regSection').value,
+                role: "student"
+            };
+
+            if (!payload.full_name || !payload.enrollment_number || !payload.password || !payload.email) {
+                statusDiv.style.color = "#ef4444";
+                statusDiv.innerText = "Error: Please fill all required text fields.";
+                return;
+            }
+
+            try {
+                const response = await fetch(`${AUTH_API_URL}/register`, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify(payload)
+                });
+                
+                const data = await response.json();
+                
+                if (!response.ok) throw new Error(data.detail || "Registration failed");
+
+                statusDiv.style.color = "var(--success)";
+                statusDiv.innerText = `✅ Success! ${data.message}`;
+                
+                // Clear form fields
+                document.getElementById('regName').value = '';
+                document.getElementById('regEnrollment').value = '';
+                document.getElementById('regPassword').value = '';
+                document.getElementById('regEmail').value = '';
+
+                // Refresh the table immediately to show the new student
+                loadStudents();
+
+            } catch (error) {
+                statusDiv.style.color = "#ef4444";
+                statusDiv.innerText = `❌ ${error.message}`;
+            }
+        }
+
+        async function loadStudents() {
+            const dept = document.getElementById('filterDept').value;
+            const year = document.getElementById('filterYear').value;
+            const sec = document.getElementById('filterSection').value;
+            const tbody = document.getElementById('studentTableBody');
+            
+            // Build the URL dynamically based on filters
+            let url = `${AUTH_API_URL}/users?role=student`;
+            if (dept) url += `&department=${dept}`;
+            if (year) url += `&year=${year}`;
+            if (sec) url += `&section=${sec}`;
+
+            tbody.innerHTML = `<tr><td colspan="3" style="text-align: center; padding: 30px;">Fetching students...</td></tr>`;
+
+            try {
+                const response = await fetch(url);
+                const result = await response.json();
+
+                if (!response.ok) throw new Error("Failed to fetch directory");
+
+                document.getElementById('totalCount').innerText = `Total: ${result.total_count}`;
+                tbody.innerHTML = "";
+
+                if (result.data.length === 0) {
+                    tbody.innerHTML = `<tr><td colspan="3" style="text-align: center; color: var(--text-muted); padding: 30px;">No students found matching these filters.</td></tr>`;
+                    return;
+                }
+
+                result.data.forEach(student => {
+                    const row = `
+                        <tr>
+                            <td style="font-family: monospace; font-size: 1.1rem; color: var(--accent);">${student.enrollment_number}</td>
+                            <td>
+                                <strong style="display: block;">${student.full_name}</strong>
+                                <span style="font-size: 0.8rem; color: var(--text-muted);">${student.email}</span>
+                            </td>
+                            <td>
+                                <span style="background: var(--surface-hover); padding: 4px 8px; border-radius: 4px; font-size: 0.85rem; font-weight: bold; border: 1px solid #334155;">
+                                    ${student.department} • Year ${student.academic_year} • Sec ${student.section}
+                                </span>
+                            </td>
+                        </tr>
+                    `;
+                    tbody.innerHTML += row;
+                });
+
+            } catch (error) {
+                tbody.innerHTML = `<tr><td colspan="3" style="text-align: center; color: #ef4444; padding: 30px;">Error loading directory. Is the backend running?</td></tr>`;
+            }
+        }
+    </script>
+    <script>
+        // Check Authentication Immediately before the page loads
+        const sessionString = localStorage.getItem('samarth_session');
+        
+        if (!sessionString) {
+            window.location.href = 'auth.html';
+        } else {
+            try {
+                const session = JSON.parse(sessionString);
+                
+                // SECURITY ENFORCEMENT: If a Student somehow accesses this page, instantly kick them back to the hub.
+                if (session.role === 'student') {
+                    alert("Unauthorized. This portal is for academic staff only.");
+                    window.location.href = 'index.html';
+                }
+            } catch (error) {
+                // If the token is broken, wipe it and force a new login
+                localStorage.removeItem('samarth_session');
+                window.location.href = 'auth.html';
+            }
+        }
+    </script>
+</body>
+</html>

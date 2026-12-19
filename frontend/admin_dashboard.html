@@ -1,0 +1,239 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <title>Samarth Admin | Grievance Matrix</title>
+    <style>
+        body { font-family: system-ui; background: #1f2937; color: #f3f4f6; padding: 2rem; }
+        .card { background: #374151; padding: 20px; margin-bottom: 20px; border-radius: 8px; }
+        textarea { width: 100%; height: 200px; background: #111827; color: #10b981; margin-bottom: 10px; font-family: monospace; border: 1px solid #4b5563; padding: 10px; border-radius: 4px; box-sizing: border-box;}
+        button { background: #3b82f6; color: white; padding: 10px 15px; border: none; cursor: pointer; border-radius: 4px; font-weight: bold; }
+        button:hover { opacity: 0.9; }
+        .ticket { border: 1px solid #4b5563; padding: 20px; margin-top: 15px; background: #111827; border-radius: 8px; }
+        .decrypted { color: #10b981; font-family: monospace; font-size: 1.1rem; padding: 15px; background: #000; border-radius: 6px; margin-top: 15px; white-space: pre-wrap; }
+        .error-log { color: #ef4444; background: #450a0a; padding: 10px; border-radius: 4px; display: none; margin-top: 10px; }
+        
+        /* New Ticketing & Chat Styles */
+        .reply-box { height: 80px; background: #1f2937; color: #f3f4f6; border: 1px solid #3b82f6; margin-top: 15px; margin-bottom: 10px; }
+        .reply-box:focus { outline: none; border-color: #10b981; }
+        .btn-reply { background: #10b981; margin-top: 5px; color: #000; }
+        .status-badge { display: inline-block; padding: 4px 10px; border-radius: 12px; font-size: 0.8rem; font-weight: bold; margin-left: 15px; vertical-align: middle; }
+        .status-pending { background: #f59e0b; color: #000; }
+        .status-replied { background: #3b82f6; color: #fff; }
+    </style>
+</head>
+<body>
+
+    <h2>Admin Portal: Decrypt Grievances</h2>
+    
+    <div class="card">
+        <label>Enter Admin Private Key (JWK JSON format):</label><br>
+        <textarea id="privateKeyInput" placeholder='Paste your full private key JSON here...'></textarea>
+        <button onclick="loadAndDecrypt()">Fetch & Decrypt Tickets</button>
+        <div id="errorLog" class="error-log"></div>
+    </div>
+
+    <div id="ticketContainer"></div>
+
+    <script>
+        // Store tickets globally for easy access without DOM parsing
+        window.currentTickets = [];
+
+        function base64ToBuffer(base64) {
+            const binaryString = window.atob(base64);
+            const bytes = new Uint8Array(binaryString.length);
+            for (let i = 0; i < binaryString.length; i++) {
+                bytes[i] = binaryString.charCodeAt(i);
+            }
+            return bytes.buffer;
+        }
+
+        function bufferToBase64(buffer) {
+            let binary = '';
+            const bytes = new Uint8Array(buffer);
+            for (let i = 0; i < bytes.byteLength; i++) {
+                binary += String.fromCharCode(bytes[i]);
+            }
+            return window.btoa(binary);
+        }
+
+        // --- HYBRID ENCRYPTION ENGINE ---
+        async function hybridEncrypt(publicKey, plainText) {
+            const encoder = new TextEncoder();
+            const data = encoder.encode(plainText);
+
+            const aesKey = await window.crypto.subtle.generateKey(
+                { name: "AES-GCM", length: 256 }, true, ["encrypt"]
+            );
+
+            const iv = window.crypto.getRandomValues(new Uint8Array(12));
+            const encryptedData = await window.crypto.subtle.encrypt(
+                { name: "AES-GCM", iv: iv }, aesKey, data
+            );
+
+            const exportedAesKey = await window.crypto.subtle.exportKey("raw", aesKey);
+            const encryptedAesKey = await window.crypto.subtle.encrypt(
+                { name: "RSA-OAEP" }, publicKey, exportedAesKey
+            );
+
+            return bufferToBase64(encryptedAesKey) + "." + bufferToBase64(iv) + "." + bufferToBase64(encryptedData);
+        }
+
+        async function hybridDecrypt(privateKey, packagedPayload) {
+            const parts = packagedPayload.split(".");
+            // Fallback for legacy short RSA-only messages
+            if (parts.length !== 3) {
+                const encryptedBuffer = base64ToBuffer(packagedPayload);
+                const decryptedBuffer = await window.crypto.subtle.decrypt(
+                    { name: "RSA-OAEP" }, privateKey, encryptedBuffer
+                );
+                return new TextDecoder().decode(decryptedBuffer);
+            }
+
+            const encryptedAesKey = base64ToBuffer(parts[0]);
+            const iv = base64ToBuffer(parts[1]);
+            const encryptedData = base64ToBuffer(parts[2]);
+
+            const exportedAesKey = await window.crypto.subtle.decrypt(
+                { name: "RSA-OAEP" }, privateKey, encryptedAesKey
+            );
+
+            const aesKey = await window.crypto.subtle.importKey(
+                "raw", exportedAesKey, { name: "AES-GCM" }, false, ["decrypt"]
+            );
+
+            const decryptedData = await window.crypto.subtle.decrypt(
+                { name: "AES-GCM", iv: iv }, aesKey, encryptedData
+            );
+
+            return new TextDecoder().decode(decryptedData);
+        }
+
+        async function loadAndDecrypt() {
+            const privKeyJson = document.getElementById('privateKeyInput').value.trim();
+            const container = document.getElementById('ticketContainer');
+            const errorLog = document.getElementById('errorLog');
+            
+            container.innerHTML = "Processing...";
+            errorLog.style.display = "none";
+            errorLog.innerHTML = "";
+
+            if (!privKeyJson) {
+                errorLog.innerHTML = "Error: Input is empty.";
+                errorLog.style.display = "block";
+                return;
+            }
+
+            try {
+                let parsedKey = JSON.parse(privKeyJson);
+                let adminPrivateKey = await window.crypto.subtle.importKey(
+                    "jwk", parsedKey, { name: "RSA-OAEP", hash: "SHA-256" }, true, ["decrypt"]
+                );
+
+                container.innerHTML = "Fetching from API...";
+                let res = await fetch('/api/v1/grievance/admin/tickets');
+                if (!res.ok) throw new Error(`Server Error: API returned status ${res.status}`);
+
+                let tickets = await res.json();
+                window.currentTickets = tickets; 
+                
+                container.innerHTML = `Found ${tickets.length} tickets. Decrypting...`;
+                let outputHTML = "";
+
+                for (let index = 0; index < tickets.length; index++) {
+                    let t = tickets[index];
+                    let decryptedText = "[Decryption Failed - Key Mismatch or Legacy Ticket.]";
+                    let isDecrypted = false;
+                    
+                    try {
+                        // HYBRID DECRYPT CALL
+                        decryptedText = await hybridDecrypt(adminPrivateKey, t.encrypted_message);
+                        isDecrypted = true;
+                    } catch(e) { 
+                        console.error("Decryption failed for ticket", index); 
+                    }
+
+                    const statusBadge = t.encrypted_response 
+                        ? `<span class="status-badge status-replied" id="badge-${index}">Replied</span>` 
+                        : `<span class="status-badge status-pending" id="badge-${index}">Pending Review</span>`;
+
+                    outputHTML += `
+                        <div class="ticket" id="ticket-${index}">
+                            <small style="color: #9ca3af; font-family: monospace;">TICKET ID (Hash): ${t.grievance_id.substring(0, 16)}... | DATE: ${t.created_date}</small>
+                            ${statusBadge}
+                            
+                            <div class="decrypted"><strong>Student Message Log:</strong><br><br>${decryptedText}</div>
+                            
+                            ${isDecrypted ? `
+                            <div style="margin-top: 15px; border-top: 1px dashed #374151; padding-top: 15px;">
+                                <label style="font-size: 0.9rem; color: #9ca3af;">Admin Active Support Reply:</label>
+                                <textarea id="reply-${index}" class="reply-box" placeholder="Write an active support response here to send securely to the student..."></textarea>
+                                <br>
+                                <button class="btn-reply" onclick="sendReply(${index})">Encrypt & Update Matrix</button>
+                                <span id="reply-status-${index}" style="margin-left: 10px; font-size: 0.9rem; font-family: monospace;"></span>
+                            </div>
+                            ` : ''}
+                        </div>
+                    `;
+                }
+                
+                container.innerHTML = outputHTML;
+
+            } catch (err) {
+                container.innerHTML = "";
+                errorLog.innerHTML = `<strong>CRITICAL ERROR:</strong> ${err.message}`;
+                errorLog.style.display = "block";
+                console.error(err);
+            }
+        }
+
+        async function sendReply(ticketIndex) {
+            const ticket = window.currentTickets[ticketIndex];
+            const replyText = document.getElementById(`reply-${ticketIndex}`).value.trim();
+            const statusSpan = document.getElementById(`reply-status-${ticketIndex}`);
+            
+            if(!replyText) return;
+
+            statusSpan.innerText = "[*] Encrypting using Student's Public Key...";
+            statusSpan.style.color = "#f59e0b";
+
+            try {
+                const decodedJson = window.atob(ticket.grievance_id);
+                const studentPubKeyJwk = JSON.parse(decodedJson);
+
+                const studentPublicKey = await window.crypto.subtle.importKey(
+                    "jwk", studentPubKeyJwk, { name: "RSA-OAEP", hash: "SHA-256" }, true, ["encrypt"]
+                );
+
+                // HYBRID ENCRYPT CALL
+                const realEncryptedResponseBase64 = await hybridEncrypt(studentPublicKey, replyText);
+
+                const res = await fetch('/api/v1/grievance/admin/reply', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({
+                        grievance_id: ticket.grievance_id, 
+                        encrypted_response: realEncryptedResponseBase64
+                    })
+                });
+
+                if(res.ok) {
+                    statusSpan.innerText = "[+] Reply encrypted and securely matrixed!";
+                    statusSpan.style.color = "#10b981";
+                    
+                    const badge = document.getElementById(`badge-${ticketIndex}`);
+                    if(badge) {
+                        badge.className = "status-badge status-replied";
+                        badge.innerText = "Replied";
+                    }
+                } else {
+                    throw new Error(`Server rejected update.`);
+                }
+            } catch (err) {
+                statusSpan.innerText = "[-] Encryption/Network failed: " + err.message;
+                statusSpan.style.color = "#ef4444";
+            }
+        }
+    </script>
+</body>
+</html>

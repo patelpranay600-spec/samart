@@ -1,0 +1,188 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Mess Admin - SAMARTH</title>
+    <style>
+        :root { --bg-dark: #0a192f; --surface: #112240; --accent: #fbbf24; --text-main: #e2e8f0; --error: #ef4444; --success: #22c55e;}
+        body { background: var(--bg-dark); color: var(--text-main); font-family: 'Segoe UI', sans-serif; padding: 20px; display: flex; flex-direction: column; align-items: center; }
+        
+        .admin-card { background: var(--surface); padding: 30px; border-radius: 12px; width: 100%; max-width: 500px; border: 1px solid #233554; box-shadow: 0 10px 30px rgba(0,0,0,0.5); margin-bottom: 20px;}
+        h1, h2 { color: var(--accent); text-align: center; margin-bottom: 20px;}
+        
+        /* Form Styles */
+        .input-group { margin-bottom: 15px; }
+        label { display: block; margin-bottom: 5px; font-size: 0.9rem; color: #8892b0; font-weight: bold;}
+        input, select { width: 100%; padding: 12px; border-radius: 8px; border: 1px solid #233554; background: var(--bg-dark); color: white; font-size: 1rem;}
+        button.publish-btn { width: 100%; padding: 15px; background: var(--accent); color: #0a192f; font-weight: bold; border: none; border-radius: 8px; cursor: pointer; margin-top: 10px; font-size: 1.1rem; transition: 0.2s;}
+        button.publish-btn:hover { background: #f59e0b; }
+        
+        /* Status Box */
+        #statusBox { margin-top: 20px; padding: 15px; border-radius: 8px; text-align: center; font-weight: bold; display: none; }
+        .status-success { background: rgba(34, 197, 94, 0.1); color: var(--success); border: 1px solid var(--success); }
+        .status-error { background: rgba(239, 68, 68, 0.1); color: var(--error); border: 1px solid var(--error); }
+
+        /* Current Menu List Styles */
+        .menu-list-item { background: var(--bg-dark); border: 1px solid #233554; padding: 15px; border-radius: 8px; margin-bottom: 10px; display: flex; justify-content: space-between; align-items: center;}
+        .menu-list-item div { display: flex; flex-direction: column; gap: 5px; }
+        .menu-list-item strong { font-size: 1.1rem; }
+        .menu-list-item span { color: var(--text-muted); font-size: 0.85rem; }
+        .delete-btn { background: rgba(239, 68, 68, 0.1); color: var(--error); border: 1px solid var(--error); padding: 8px 15px; border-radius: 6px; font-weight: bold; cursor: pointer; transition: 0.2s; }
+        .delete-btn:hover { background: var(--error); color: white; }
+    </style>
+</head>
+<body>
+    
+    <div class="admin-card">
+        <h1>👨‍🍳 Add Menu Item</h1>
+        
+        <div class="input-group">
+            <label>Item Name</label>
+            <input type="text" id="itemName" placeholder="e.g., Paneer Butter Masala">
+        </div>
+        
+        <div class="input-group">
+            <label>Price (₹)</label>
+            <input type="number" id="itemPrice" placeholder="e.g., 120">
+        </div>
+        
+        <div class="input-group">
+            <label>Category</label>
+            <select id="itemCategory">
+                <option value="Breakfast">Breakfast</option>
+                <option value="Lunch">Lunch</option>
+                <option value="Snacks">Snacks</option>
+                <option value="Beverage">Beverage</option>
+            </select>
+        </div>
+        
+        <div class="input-group">
+            <label>Dietary Type</label>
+            <select id="itemVeg">
+                <option value="true">🟢 Vegetarian</option>
+                <option value="false">🔴 Non-Vegetarian</option>
+            </select>
+        </div>
+
+        <div class="input-group">
+            <label>Image URL (Paste from Google)</label>
+            <input type="text" id="itemImage" placeholder="https://example.com/image.jpg">
+        </div>
+
+        <button class="publish-btn" onclick="publishItem()">Publish to Student App</button>
+        <div id="statusBox"></div>
+    </div>
+
+    <div class="admin-card">
+        <h2>📋 Manage Live Menu</h2>
+        <div id="adminMenuList">
+            <p style="text-align: center; color: #8892b0;">Loading...</p>
+        </div>
+    </div>
+
+    <script>
+        const API_BASE_URL = "http://127.0.0.1:8000/api/v1/canteen";
+
+        function showStatus(message, isSuccess) {
+            const box = document.getElementById('statusBox');
+            box.style.display = 'block';
+            box.innerText = message;
+            box.className = isSuccess ? 'status-success' : 'status-error';
+            setTimeout(() => { box.style.display = 'none'; }, 3000);
+        }
+
+        // --- 1. ADD ITEM LOGIC ---
+        async function publishItem() {
+            const name = document.getElementById('itemName').value;
+            const price = parseFloat(document.getElementById('itemPrice').value);
+            
+            if (!name || !price) return showStatus("❌ Please provide a name and price.", false);
+
+            const data = {
+                name: name,
+                price: price,
+                category: document.getElementById('itemCategory').value,
+                is_veg: document.getElementById('itemVeg').value === "true",
+                image_url: document.getElementById('itemImage').value || "https://via.placeholder.com/150"
+            };
+
+            try {
+                const response = await fetch(`${API_BASE_URL}/admin/menu`, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify(data)
+                });
+
+                if (response.ok) {
+                    showStatus(`✅ Successfully added ${name}!`, true);
+                    document.getElementById('itemName').value = '';
+                    document.getElementById('itemPrice').value = '';
+                    document.getElementById('itemImage').value = '';
+                    loadAdminMenu(); // Refresh the list below automatically!
+                } else {
+                    const errData = await response.json();
+                    showStatus(`❌ Error: ${JSON.stringify(errData)}`, false);
+                }
+            } catch (error) { showStatus(`❌ Connection Error.`, false); }
+        }
+
+        // --- 2. FETCH & DISPLAY MENU LOGIC ---
+        async function loadAdminMenu() {
+            try {
+                const response = await fetch(`${API_BASE_URL}/menu?t=${Date.now()}`);
+                const data = await response.json();
+                
+                const container = document.getElementById('adminMenuList');
+                container.innerHTML = ''; // Clear loading text
+
+                if (data.menu.length === 0) {
+                    container.innerHTML = '<p style="text-align: center; color: #8892b0;">Menu is currently empty.</p>';
+                    return;
+                }
+
+                data.menu.forEach(item => {
+                    container.innerHTML += `
+                        <div class="menu-list-item">
+                            <div>
+                                <strong>${item.name}</strong>
+                                <span>₹${item.price} • ${item.category}</span>
+                            </div>
+                            <button class="delete-btn" onclick="deleteItem(${item.id}, '${item.name}')">Delete</button>
+                        </div>
+                    `;
+                });
+            } catch (error) {
+                document.getElementById('adminMenuList').innerHTML = `<p style="color: #ef4444; text-align: center;">Failed to load menu.</p>`;
+            }
+        }
+
+        // --- 3. DELETE ITEM LOGIC ---
+// --- 3. UPGRADED DELETE ITEM LOGIC ---
+        async function deleteItem(id, name) {
+            if (!confirm(`Are you sure you want to permanently delete "${name}"?`)) {
+                return; 
+            }
+
+            try {
+                const response = await fetch(`${API_BASE_URL}/admin/menu/${id}`, {
+                    method: 'DELETE'
+                });
+
+                if (response.ok) {
+                    alert(`✅ ${name} deleted successfully.`);
+                    loadAdminMenu(); 
+                } else {
+                    // This forces the browser to read the exact error Python generated!
+                    const errData = await response.json();
+                    alert(`❌ Server blocked deletion: ${JSON.stringify(errData)}`);
+                }
+            } catch (error) {
+                alert(`❌ Network Error: ${error.message}`);
+            }
+        }
+        // Load the menu the second the page opens
+        window.onload = loadAdminMenu;
+    </script>
+</body>
+</html>

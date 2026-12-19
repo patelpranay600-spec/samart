@@ -1,0 +1,436 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Session Manager - Professor Dashboard</title>
+    
+    <!-- Premium Font -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+    
+    <!-- Professional Vector Icons & QR Generator -->
+    <script src="https://unpkg.com/lucide@latest"></script>
+    <script src="https://unpkg.com/qr-code-styling@1.5.0/lib/qr-code-styling.js"></script>
+    
+    <style>
+        :root {
+            --bg-dark: #0b1120;
+            --surface: #131c2f;
+            --surface-hover: #1e293b;
+            --surface-glass: rgba(19, 28, 47, 0.6);
+            --accent: #38bdf8;
+            --accent-glow: rgba(56, 189, 248, 0.2);
+            --success: #10b981;
+            --danger: #ef4444;
+            --text-main: #f8fafc;
+            --text-muted: #94a3b8;
+            --border-color: rgba(255, 255, 255, 0.08);
+            --font-family: 'Outfit', system-ui, sans-serif;
+        }
+
+        * { margin: 0; padding: 0; box-sizing: border-box; font-family: var(--font-family); }
+        
+        body { 
+            background-color: var(--bg-dark); 
+            background-image: 
+                radial-gradient(circle at top right, rgba(56, 189, 248, 0.05), transparent 40%),
+                radial-gradient(circle at bottom left, rgba(16, 185, 129, 0.03), transparent 40%);
+            color: var(--text-main); 
+            display: flex; 
+            flex-direction: column; 
+            align-items: center; 
+            justify-content: center;
+            min-height: 100vh; 
+            padding: 20px; 
+            overflow-x: hidden;
+        }
+
+        /* --- Animations --- */
+        @keyframes slideUpFade {
+            from { opacity: 0; transform: translateY(20px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+        @keyframes fadeIn {
+            from { opacity: 0; }
+            to { opacity: 1; }
+        }
+
+        .header { text-align: center; margin-bottom: 30px; animation: slideUpFade 0.5s ease-out forwards; }
+        .header h1 { color: var(--text-main); font-size: 2.2rem; letter-spacing: 0.5px; font-weight: 700; margin-bottom: 5px;}
+        .header h1 span { color: var(--accent); }
+        .header p { color: var(--text-muted); font-size: 1.05rem; font-weight: 300;}
+
+        /* --- Main Card --- */
+        .dashboard-card { 
+            background: var(--surface-glass); 
+            backdrop-filter: blur(16px); -webkit-backdrop-filter: blur(16px);
+            padding: 40px; 
+            border-radius: 20px; 
+            border: 1px solid var(--border-color); 
+            width: 100%; 
+            max-width: 550px; 
+            text-align: center; 
+            box-shadow: 0 20px 40px rgba(0,0,0,0.4); 
+            animation: slideUpFade 0.6s ease-out forwards;
+        }
+        
+        .input-group { margin-bottom: 20px; text-align: left; position: relative;}
+        .input-group label { display: block; margin-bottom: 8px; color: var(--text-muted); font-size: 0.9rem; font-weight: 500; letter-spacing: 0.5px;}
+        
+        .input-wrapper { position: relative; display: flex; align-items: center; }
+        .input-wrapper i { position: absolute; left: 14px; color: #64748b; width: 18px; height: 18px; pointer-events: none;}
+        
+        input, select { 
+            width: 100%; 
+            background: rgba(15, 23, 42, 0.6); 
+            border: 1px solid var(--border-color); 
+            color: white; 
+            padding: 14px 14px 14px 40px; 
+            border-radius: 10px; 
+            font-size: 0.95rem; 
+            outline: none; 
+            transition: all 0.3s ease; 
+            appearance: none;
+        }
+        select { padding: 14px 14px 14px 40px; cursor: pointer;}
+        input:focus, select:focus { border-color: var(--accent); box-shadow: 0 0 0 3px rgba(56, 189, 248, 0.1); background: rgba(15, 23, 42, 0.9);}
+        
+        button { 
+            background: linear-gradient(135deg, var(--accent) 0%, #0284c7 100%); 
+            color: #fff; border: none; padding: 15px; border-radius: 10px; 
+            font-weight: 600; cursor: pointer; transition: all 0.3s ease; 
+            width: 100%; font-size: 1.05rem; margin-top: 10px; margin-bottom: 20px;
+            box-shadow: 0 4px 15px rgba(56, 189, 248, 0.3);
+            display: flex; justify-content: center; align-items: center; gap: 8px;
+        }
+        button:hover { transform: translateY(-2px); box-shadow: 0 8px 25px rgba(56, 189, 248, 0.4); }
+        
+        button.stop-btn { 
+            background: linear-gradient(135deg, #ef4444 0%, #b91c1c 100%);
+            box-shadow: 0 4px 15px rgba(239, 68, 68, 0.3);
+            display: none; 
+        }
+        button.stop-btn:hover { box-shadow: 0 8px 25px rgba(239, 68, 68, 0.4); }
+
+        /* --- Toggle Switcher --- */
+        .toggle-container { 
+            display: none; 
+            background: rgba(0,0,0,0.3); 
+            border-radius: 12px; 
+            padding: 6px;
+            border: 1px solid var(--border-color); 
+            margin-bottom: 25px; 
+            animation: slideUpFade 0.4s ease forwards;
+        }
+        .toggle-btn { 
+            flex: 1; padding: 12px; border: none; font-size: 0.95rem; font-weight: 600; 
+            cursor: pointer; transition: all 0.3s ease; background: transparent; color: var(--text-muted); 
+            margin: 0; border-radius: 8px; box-shadow: none; display: flex; align-items: center; justify-content: center; gap: 8px;
+        }
+        .toggle-btn:hover { background: rgba(255,255,255,0.05); transform: none;}
+        .toggle-btn.active { background: var(--surface-hover); color: var(--text-main); box-shadow: 0 4px 12px rgba(0,0,0,0.2); }
+        .toggle-btn.active i { color: var(--accent); }
+
+        /* --- Projection Areas --- */
+        .projection-area { 
+            display: none; flex-direction: column; align-items: center; 
+            margin-top: 10px; background: rgba(15, 23, 42, 0.4); padding: 30px; 
+            border-radius: 16px; border: 1px dashed rgba(56, 189, 248, 0.2);
+            animation: fadeIn 0.5s ease;
+        }
+        
+        /* Audio Animation */
+        .radar-container { position: relative; width: 120px; height: 120px; display: flex; justify-content: center; align-items: center; margin-bottom: 25px; }
+        .radar-icon { position: relative; z-index: 10; color: var(--accent); width: 48px; height: 48px;}
+        .radar-ring { position: absolute; width: 100%; height: 100%; border-radius: 50%; border: 2px solid var(--accent); opacity: 0; animation: radarPulse 2s cubic-bezier(0.215, 0.61, 0.355, 1) infinite; }
+        .radar-ring:nth-child(2) { animation-delay: 0.6s; }
+        .radar-ring:nth-child(3) { animation-delay: 1.2s; }
+        
+        @keyframes radarPulse {
+            0% { transform: scale(0.3); opacity: 0.8; }
+            80% { transform: scale(1.5); opacity: 0; }
+            100% { transform: scale(2); opacity: 0; }
+        }
+
+        /* QR Styles */
+        #qrcode { background-color: #ffffff; padding: 15px; border-radius: 16px; display: inline-block; box-shadow: 0 10px 30px rgba(0,0,0,0.4); margin-bottom: 15px; }
+        
+        .timer-box { 
+            background: rgba(56, 189, 248, 0.1); padding: 8px 20px; border-radius: 30px; 
+            border: 1px solid rgba(56, 189, 248, 0.2); display: flex; align-items: center; gap: 10px; margin-bottom: 20px;
+        }
+        .pulse-dot { width: 10px; height: 10px; background: var(--accent); border-radius: 50%; box-shadow: 0 0 10px var(--accent); animation: pulse 1.5s infinite; }
+        @keyframes pulse { 0% { opacity: 1; transform: scale(1); } 50% { opacity: 0.4; transform: scale(0.8);} 100% { opacity: 1; transform: scale(1);} }
+        
+        .session-display { 
+            font-size: 1.1rem; font-weight: 700; color: var(--text-main); letter-spacing: 1.5px; 
+            margin-top: 20px; margin-bottom: 20px; display: none; background: rgba(15, 23, 42, 0.8); 
+            padding: 12px 25px; border-radius: 10px; border: 1px solid var(--border-color);
+            font-family: monospace;
+        }
+        
+        #statusMsg { 
+            margin-top: 15px; font-size: 0.95rem; font-weight: 500; padding: 12px; 
+            border-radius: 8px; display: none; align-items: center; justify-content: center; gap: 8px;
+            animation: slideUpFade 0.3s ease forwards;
+        }
+        .success { background: rgba(16, 185, 129, 0.1); border: 1px solid rgba(16, 185, 129, 0.2); color: var(--success); }
+        .error { background: rgba(239, 68, 68, 0.1); border: 1px solid rgba(239, 68, 68, 0.2); color: #ef4444; }
+        
+        .back-link { 
+            margin-top: 30px; color: var(--text-muted); text-decoration: none; 
+            font-size: 0.95rem; display: flex; align-items: center; gap: 6px; transition: color 0.3s;
+        }
+        .back-link:hover { color: var(--accent); }
+    </style>
+</head>
+<body>
+
+    <div class="header">
+        <h1>Session <span>Manager</span></h1>
+        <p>Dynamic Anti-Cheat Attendance Deployment</p>
+    </div>
+
+    <div class="dashboard-card">
+        
+        <div class="input-group" id="courseInputGroup">
+            <label>Enter Course ID</label>
+            <div class="input-wrapper">
+                <i data-lucide="book-open"></i>
+                <input type="text" id="courseIdInput" placeholder="e.g., CS-101">
+            </div>
+        </div>
+
+        <div class="input-group" id="roomInputGroup">
+            <label>Select Classroom Location</label>
+            <div class="input-wrapper">
+                <i data-lucide="map-pin"></i>
+                <select id="roomSelector">
+                    <option value="Home Testing Room (Raipur)">Home Testing Room (Raipur)</option>
+                    <option value="CSE Lab (IPS Academy)">CSE Lab (IPS Academy)</option>
+                    <option value="Main Auditorium">Main Auditorium</option>
+                </select>
+            </div>
+        </div>
+
+        <button id="startBtn" onclick="startSession()">
+            Start Secure Session <i data-lucide="shield-check" style="width: 20px; height: 20px;"></i>
+        </button>
+
+        <div class="toggle-container" id="modeSwitcher">
+            <button class="toggle-btn active" id="btnAudio" onclick="switchMode('audio')">
+                <i data-lucide="radio" style="width: 18px; height: 18px;"></i> Audio Beacon
+            </button>
+            <button class="toggle-btn" id="btnQr" onclick="switchMode('qr')">
+                <i data-lucide="qr-code" style="width: 18px; height: 18px;"></i> Backup QR
+            </button>
+        </div>
+
+        <div class="projection-area" id="audioArea">
+            <div class="radar-container">
+                <div class="radar-ring"></div>
+                <div class="radar-ring"></div>
+                <div class="radar-ring"></div>
+                <i data-lucide="rss" class="radar-icon"></i>
+            </div>
+            <h2 style="color: var(--accent); font-size: 1.3rem; margin-bottom: 8px; font-weight: 600;">Broadcasting Signal</h2>
+            <p style="color: var(--text-muted); font-size: 0.9rem; line-height: 1.5;">Tell students to open the scanner app and tap 'Auto-Detect'.</p>
+        </div>
+
+        <div class="projection-area" id="qrArea">
+            <div class="timer-box">
+                <div class="pulse-dot"></div>
+                <span style="font-size: 0.9rem; color: var(--accent); font-weight: 500;">Refreshing in: <b id="countdown" style="color: white; font-family: monospace; font-size: 1.1rem; margin-left: 2px;">10</b>s</span>
+            </div>
+            <div id="qrcode"></div>
+            <p style="font-size: 0.85rem; color: var(--text-muted); margin-top: 5px; display: flex; align-items: center; gap: 5px;">
+                <i data-lucide="lock" style="width: 14px; height: 14px;"></i> Dynamic Anti-Screenshot Matrix
+            </p>
+        </div>
+
+        <div class="session-display" id="displaySessionId"></div>
+        
+        <div id="statusMsg"></div>
+
+        <button id="stopBtn" class="stop-btn" onclick="stopSession()">
+            End Active Session <i data-lucide="power-off" style="width: 18px; height: 18px;"></i>
+        </button>
+    </div>
+
+    <a href="index.html" class="back-link"><i data-lucide="arrow-left" style="width: 16px; height: 16px;"></i> Back to Main Menu</a>
+
+    <script>
+        lucide.createIcons();
+
+        // FIX 1: Restored the exact Absolute Path to ensure Live Server connects to FastAPI
+        const API_BASE_URL = "http://127.0.0.1:8000/api/v1/attendance";
+        let activeSessionId = "";
+        let countdownInterval;
+        let audioCtx;
+        let oscillator;
+        
+        // --- QR Setup ---
+        const qrCode = new QRCodeStyling({
+            width: 250, height: 250, type: "svg", data: "waiting", 
+            dotsOptions: { color: "#0b1120", type: "rounded" },
+            backgroundOptions: { color: "#ffffff" },
+            cornersSquareOptions: { type: "extra-rounded", color: "#0284c7" }
+        });
+        qrCode.append(document.getElementById("qrcode"));
+
+        function showStatus(text, isSuccess) {
+            const msgBox = document.getElementById('statusMsg');
+            const icon = isSuccess ? 'check-circle' : 'alert-triangle';
+            msgBox.innerHTML = `<i data-lucide="${icon}" style="width: 18px; height: 18px;"></i> ${text}`;
+            msgBox.style.display = 'flex';
+            msgBox.className = isSuccess ? 'success' : 'error';
+            
+            // Scope Lucide icon creation only to the message box so it doesn't scan the entire page
+            lucide.createIcons({ root: msgBox });
+            setTimeout(() => { msgBox.style.display = 'none'; }, 4000);
+        }
+
+        // --- Ultrasonic Audio Logic ---
+        function startUltrasonicBeacon() {
+            if (audioCtx) return; 
+            try {
+                audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+                oscillator = audioCtx.createOscillator();
+                oscillator.type = 'sine';
+                oscillator.frequency.setValueAtTime(18500, audioCtx.currentTime); 
+                oscillator.connect(audioCtx.destination);
+                oscillator.start();
+                console.log("🔊 Ultrasonic Beacon Active");
+            } catch (e) {
+                console.warn("Audio Context blocked or failed.", e);
+            }
+        }
+
+        // FIX 2: Added strict error handling and nulled the oscillator to prevent DOMException crashes
+        function stopUltrasonicBeacon() {
+            if (audioCtx && oscillator) {
+                try { oscillator.stop(); } catch(e) {}
+                try { oscillator.disconnect(); } catch(e) {}
+                try { audioCtx.close(); } catch(e) {}
+                
+                audioCtx = null;
+                oscillator = null;
+                console.log("🔇 Ultrasonic Beacon Stopped");
+            }
+        }
+
+        // --- Toggle Logic ---
+        function switchMode(mode) {
+            if (mode === 'audio') {
+                document.getElementById('btnAudio').classList.add('active');
+                document.getElementById('btnQr').classList.remove('active');
+                document.getElementById('qrArea').style.display = 'none';
+                document.getElementById('audioArea').style.display = 'flex';
+                startUltrasonicBeacon(); 
+            } else {
+                document.getElementById('btnQr').classList.add('active');
+                document.getElementById('btnAudio').classList.remove('active');
+                document.getElementById('audioArea').style.display = 'none';
+                document.getElementById('qrArea').style.display = 'flex';
+                stopUltrasonicBeacon(); 
+            }
+        }
+
+        // --- QR Timer Logic ---
+        function generateDynamicPayload() {
+            if (!activeSessionId) return;
+            const timestamp = Date.now();
+            const payload = `${activeSessionId}|${timestamp}`;
+            qrCode.update({ data: payload });
+        }
+
+        function startTimer() {
+            let timeLeft = 10;
+            const countdownEl = document.getElementById('countdown');
+            countdownEl.innerText = timeLeft;
+            
+            if (countdownInterval) clearInterval(countdownInterval);
+            
+            countdownInterval = setInterval(() => {
+                timeLeft--;
+                if (timeLeft <= 0) {
+                    generateDynamicPayload(); 
+                    timeLeft = 10; 
+                }
+                countdownEl.innerText = timeLeft;
+            }, 1000);
+        }
+
+        // --- Session Management ---
+        async function startSession() {
+            const courseId = document.getElementById('courseIdInput').value;
+            const roomName = document.getElementById('roomSelector').value; 
+            const sessionData = JSON.parse(localStorage.getItem('samarth_session'));
+
+            if (!courseId) {
+                showStatus("Please enter a Course ID.", false);
+                return;
+            }
+
+            showStatus(`Locking coordinates for ${roomName}...`, true);
+                    
+            try {
+                const response = await fetch(`${API_BASE_URL}/start_session`, {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json',
+                        'Authorization': `Bearer ${sessionData?.token || ''}`
+                    },
+                    body: JSON.stringify({ course_id: courseId, room_name: roomName })
+                });
+
+                const data = await response.json();
+                
+                if (response.ok) {
+                    activeSessionId = data.session_id; 
+                    
+                    document.getElementById('courseInputGroup').style.display = 'none';
+                    document.getElementById('roomInputGroup').style.display = 'none'; 
+                    document.getElementById('startBtn').style.display = 'none';
+                    
+                    document.getElementById('modeSwitcher').style.display = 'flex';
+                    document.getElementById('displaySessionId').style.display = 'block';
+                    document.getElementById('displaySessionId').innerHTML = `<span style="color: var(--text-muted); font-size: 0.85rem; display: block; margin-bottom: 4px; font-family: var(--font-family);">ACTIVE SESSION ID</span>#${activeSessionId}`;
+                    document.getElementById('stopBtn').style.display = 'flex';
+
+                    generateDynamicPayload();
+                    startTimer();
+
+                    switchMode('audio');
+                    showStatus(`Session Locked to ${roomName}!`, true);
+                } else {
+                    throw new Error(data.detail || "Failed to start session.");
+                }
+
+            } catch (error) {
+                showStatus(`API Error: ${error.message}`, false);
+            }
+        }
+
+        function stopSession() {
+            if (countdownInterval) clearInterval(countdownInterval);
+            stopUltrasonicBeacon(); 
+            
+            document.getElementById('courseInputGroup').style.display = 'block';
+            document.getElementById('roomInputGroup').style.display = 'block'; 
+            document.getElementById('startBtn').style.display = 'flex';
+            
+            document.getElementById('modeSwitcher').style.display = 'none';
+            document.getElementById('audioArea').style.display = 'none';
+            document.getElementById('qrArea').style.display = 'none';
+            document.getElementById('displaySessionId').style.display = 'none';
+            document.getElementById('stopBtn').style.display = 'none';
+            
+            document.getElementById('courseIdInput').value = '';
+            showStatus("Session Closed Successfully.", true);
+        }
+    </script>
+</body>
+</html>

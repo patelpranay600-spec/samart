@@ -1,0 +1,245 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Mark Attendance - SAMARTH</title>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/html5-qrcode/2.3.8/html5-qrcode.min.js"></script>
+    <style>
+        :root { 
+            --bg-dark: #0f172a; --surface: #1e293b; --accent: #38bdf8; 
+            --success: #4ade80; --text-main: #f8fafc; --text-muted: #94a3b8; 
+        }
+        
+        * { margin: 0; padding: 0; box-sizing: border-box; font-family: 'Segoe UI', Tahoma, sans-serif; }
+        body { background-color: var(--bg-dark); color: var(--text-main); display: flex; flex-direction: column; align-items: center; min-height: 100vh; padding: 20px; }
+        
+        .header { text-align: center; margin-bottom: 20px; margin-top: 20px;}
+        .header h1 { color: var(--accent); font-size: 1.8rem; }
+        
+        .scanner-card { background: var(--surface); padding: 20px; border-radius: 12px; border: 1px solid #334155; width: 100%; max-width: 400px; text-align: center; box-shadow: 0 10px 25px rgba(0,0,0,0.5); }
+        
+        .input-group { margin-bottom: 15px; text-align: left; }
+        .input-group label { display: block; margin-bottom: 5px; color: var(--text-muted); font-size: 0.9rem; }
+        input { width: 100%; background: var(--bg-dark); border: 1px solid #334155; color: white; padding: 12px; border-radius: 8px; font-size: 1rem; outline: none; margin-bottom: 10px;}
+        
+        /* Action Buttons */
+        .btn-primary { background: var(--accent); color: #0f172a; border: none; padding: 14px; border-radius: 8px; font-weight: bold; cursor: pointer; width: 100%; font-size: 1rem; margin-top: 10px; transition: 0.2s;}
+        .btn-primary:hover { background: #0284c7; color: white; }
+        
+        .btn-secondary { background: transparent; color: var(--accent); border: 2px solid var(--accent); padding: 14px; border-radius: 8px; font-weight: bold; cursor: pointer; width: 100%; font-size: 1rem; margin-top: 10px; transition: 0.2s;}
+        .btn-secondary:hover { background: rgba(56, 189, 248, 0.1); }
+        
+        /* Hidden UI Elements */
+        #reader { width: 100%; border-radius: 8px; overflow: hidden; border: 2px solid #334155; background: black; min-height: 300px; margin-top: 15px; display: none;}
+        #audioVisualizer { width: 100%; height: 50px; background: #0f172a; border-radius: 8px; margin-top: 15px; display: none; align-items: center; justify-content: center; color: var(--success); font-weight: bold; border: 1px solid #334155;}
+        
+        /* Status Messages */
+        #statusMsg { margin-top: 15px; font-size: 0.95rem; font-weight: bold; padding: 10px; border-radius: 8px; display: none; }
+        .success { background: rgba(74, 222, 128, 0.1); border: 1px solid rgba(74, 222, 128, 0.2); color: var(--success); }
+        .error { background: rgba(239, 68, 68, 0.1); border: 1px solid rgba(239, 68, 68, 0.2); color: #ef4444; }
+        
+        .back-link { margin-top: 20px; color: var(--accent); text-decoration: none; font-size: 0.9rem; }
+    </style>
+</head>
+<body>
+
+    <div class="header">
+        <h1>Mark Attendance</h1>
+        <p style="color: var(--text-muted); font-size: 0.9rem;">Connect to your classroom</p>
+    </div>
+
+    <div class="scanner-card">
+        
+        <div class="input-group">
+            <label>Current Active Session ID:</label>
+            <input type="number" id="sessionIdInput" placeholder="e.g., 5">
+        </div>
+
+        <button class="btn-primary" id="audioBtn" onclick="startAudioDetection()">🎧 Auto-Detect (Primary)</button>
+        <div id="audioVisualizer">Listening for Classroom Signal...</div>
+
+        <div style="margin: 20px 0; color: #64748b; font-size: 0.9rem; font-weight: bold;">— OR —</div>
+
+        <button class="btn-secondary" id="qrBtn" onclick="startCamera()">📷 Scan QR (Fallback)</button>
+        <div id="reader"></div>
+        
+        <div id="statusMsg"></div>
+    </div>
+
+    <a href="index.html" class="back-link">← Back to Dashboard</a>
+
+    <script>
+        const API_BASE_URL = "/api/v1/attendance";
+
+        function showStatus(text, isSuccess) {
+            const msgBox = document.getElementById('statusMsg');
+            msgBox.style.display = 'block';
+            msgBox.innerText = text;
+            msgBox.className = isSuccess ? 'success' : 'error';
+        }
+
+        // --- 1. THE ULTRASONIC LISTENER (PRIMARY) ---
+        let audioContext;
+        let analyser;
+        let microphone;
+        let listenFrame;
+
+        async function startAudioDetection() {
+            const sessionId = document.getElementById('sessionIdInput').value;
+            if(!sessionId) {
+                showStatus("❌ Please enter the Session ID first.", false);
+                return;
+            }
+
+            // UI adjustments
+            document.getElementById('audioVisualizer').style.display = 'flex';
+            document.getElementById('audioBtn').style.display = 'none';
+            document.getElementById('qrBtn').style.display = 'block';
+            document.getElementById('reader').style.display = 'none';
+            if (html5QrCode) {
+                try { await html5QrCode.stop(); } catch (e) {}
+            }
+            
+            showStatus("🎧 Listening for Professor's laptop...", true);
+
+            try {
+                const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+                audioContext = new (window.AudioContext || window.webkitAudioContext)();
+                analyser = audioContext.createAnalyser();
+                microphone = audioContext.createMediaStreamSource(stream);
+                
+                analyser.fftSize = 2048;
+                microphone.connect(analyser);
+                
+                const bufferLength = analyser.frequencyBinCount;
+                const dataArray = new Uint8Array(bufferLength);
+                
+                // We are looking for the exact bin that holds 18.5kHz
+                const targetFrequency = 18500;
+                const sampleRate = audioContext.sampleRate;
+                const binIndex = Math.round((targetFrequency * analyser.fftSize) / sampleRate);
+
+                let detectionCount = 0;
+
+                function checkAudio() {
+                    analyser.getByteFrequencyData(dataArray);
+                    
+                    const frequencyEnergy = dataArray[binIndex];
+
+                    // Threshold to prevent background noise from triggering it (150 out of 255)
+                    if (frequencyEnergy > 150) {
+                        detectionCount++;
+                        document.getElementById('audioVisualizer').innerText = "Signal Detected! Verifying...";
+                    }
+
+                    // Must hear the tone for consecutive frames to lock in
+                    if (detectionCount > 10) {
+                        cancelAnimationFrame(listenFrame);
+                        stream.getTracks().forEach(track => track.stop()); // Turn off mic
+                        document.getElementById('audioVisualizer').innerText = "✅ Audio Match Locked!";
+                        if("vibrate" in navigator) navigator.vibrate([100, 50, 100]);
+                        
+                        // Proceed to GPS and Database saving
+                        submitAttendance(sessionId);
+                        return;
+                    }
+
+                    listenFrame = requestAnimationFrame(checkAudio);
+                }
+
+                checkAudio();
+
+            } catch (err) {
+                showStatus("❌ Microphone permission denied.", false);
+                document.getElementById('audioBtn').style.display = 'block';
+                document.getElementById('audioVisualizer').style.display = 'none';
+            }
+        }
+
+        // --- 2. THE QR SCANNER (FALLBACK) ---
+        let html5QrCode;
+        function startCamera() {
+            // UI Adjustments
+            document.getElementById('qrBtn').style.display = 'none';
+            document.getElementById('reader').style.display = 'block';
+            document.getElementById('audioBtn').style.display = 'block';
+            document.getElementById('audioVisualizer').style.display = 'none';
+            
+            // Stop audio listening if it was running
+            if (listenFrame) cancelAnimationFrame(listenFrame);
+            if (audioContext) audioContext.close();
+
+            html5QrCode = new Html5Qrcode("reader");
+
+            html5QrCode.start(
+                { facingMode: "environment" },
+                { fps: 5, qrbox: 250 },
+                (decodedText) => {
+                    if("vibrate" in navigator) navigator.vibrate(200);
+                    // Strip the anti-cheat timestamp
+                    const sessionId = decodedText.includes('|') ? decodedText.split('|')[0] : decodedText;
+                    
+                    html5QrCode.stop().then(() => {
+                        document.getElementById('reader').style.display = 'none';
+                        document.getElementById('sessionIdInput').value = sessionId;
+                        submitAttendance(sessionId);
+                    });
+                },
+                (errorMessage) => {} // Ignore silent frame errors
+            ).catch((err) => { 
+                showStatus("❌ Camera failed to load.", false); 
+                document.getElementById('qrBtn').style.display = 'block';
+            });
+        }
+
+        // --- 3. THE SECURE PIPELINE (Used by both methods!) ---
+        function submitAttendance(sessionId) {
+            const sessionData = JSON.parse(localStorage.getItem('samarth_session'));
+            if (!sessionData || !sessionData.token) {
+                return showStatus("Authentication error. Please log in again.", false);
+            }
+
+            if (!navigator.geolocation) {
+                return showStatus("❌ GPS not supported on this device.", false);
+            }
+            
+            showStatus("📍 Acquiring GPS Location...", true);
+
+            navigator.geolocation.getCurrentPosition(
+                async (position) => {
+                    try {
+                        const response = await fetch(`${API_BASE_URL}/mark_presence`, {
+                            method: 'POST',
+                            headers: {
+                                'Content-Type': 'application/json',
+                                'Authorization': `Bearer ${sessionData.token}`
+                            },
+                            body: JSON.stringify({ 
+                                session_id: sessionId,
+                                latitude: position.coords.latitude,
+                                longitude: position.coords.longitude
+                            })
+                        });
+
+                        const data = await response.json();
+                        
+                        if (response.ok) {
+                            showStatus("✅ Attendance Marked Securely!", true);
+                            if("vibrate" in navigator) navigator.vibrate([100, 50, 100]);
+                        } else {
+                            throw new Error(data.detail || "Server rejected attendance.");
+                        }
+                    } catch (error) {
+                        showStatus(`❌ ${error.message}`, false);
+                    }
+                },
+                (error) => { 
+                    showStatus("❌ Location access required to verify attendance.", false); 
+                },
+                { enableHighAccuracy: true, timeout: 10000, maximumAge: 0 }
+            );
+        }
+    </script>
+</body>
+</html>

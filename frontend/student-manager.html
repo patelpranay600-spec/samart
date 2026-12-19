@@ -1,0 +1,201 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Samarth - Mobile Scanner</title>
+    <script src="https://unpkg.com/html5-qrcode"></script>
+    <style>
+        :root {
+            --bg-dark: #0f172a;
+            --surface: #1e293b;
+            --surface-hover: #334155;
+            --accent: #38bdf8;
+            --success: #4ade80;
+            --text-main: #f8fafc;
+            --text-muted: #94a3b8;
+        }
+
+        * { margin: 0; padding: 0; box-sizing: border-box; font-family: 'Segoe UI', Tahoma, sans-serif; }
+        body { background-color: var(--bg-dark); color: var(--text-main); display: flex; flex-direction: column; align-items: center; min-height: 100vh; padding: 20px; }
+
+        /* Top Navigation for Mobile */
+        .nav-bar { width: 100%; max-width: 500px; display: flex; justify-content: space-between; align-items: center; margin-bottom: 20px; padding: 10px 0; border-bottom: 1px solid #334155; }
+        .nav-bar h2 { color: var(--accent); font-size: 1.2rem; letter-spacing: 1px; }
+        .back-btn { color: var(--text-muted); text-decoration: none; font-size: 0.9rem; font-weight: bold; }
+
+        /* Scanner Card */
+        .card { background: var(--surface); padding: 30px; border-radius: 12px; border: 1px solid #334155; box-shadow: 0 10px 25px rgba(0,0,0,0.5); width: 100%; max-width: 500px; text-align: center; }
+        
+        /* User Identification Badge */
+        .user-badge { display: inline-block; background: rgba(56, 189, 248, 0.1); color: var(--accent); padding: 8px 16px; border-radius: 20px; font-weight: bold; margin-bottom: 20px; border: 1px solid rgba(56, 189, 248, 0.2); font-size: 0.9rem; }
+
+        /* Camera Window */
+        #reader { width: 100%; border-radius: 12px; overflow: hidden; display: none; border: 2px solid var(--accent); margin-top: 15px; background: black; }
+        
+        button { width: 100%; background: var(--accent); color: #0f172a; border: none; padding: 15px; border-radius: 8px; font-weight: bold; cursor: pointer; transition: 0.2s; font-size: 1.1rem; margin-top: 10px; }
+        button:hover { background: #0284c7; color: white; }
+
+        /* Status Messages */
+        #status { margin-top: 20px; font-size: 0.95rem; font-weight: bold; padding: 15px; border-radius: 8px; display: none; }
+        .success { background-color: rgba(74, 222, 128, 0.1); color: var(--success); border: 1px solid rgba(74, 222, 128, 0.2); }
+        .error { background-color: rgba(239, 68, 68, 0.1); color: #ef4444; border: 1px solid rgba(239, 68, 68, 0.2); }
+
+        /* Developer Bypass */
+        .bypass-area { margin-top: 30px; padding-top: 20px; border-top: 1px dashed #334155; }
+        input { width: 100%; background: var(--bg-dark); border: 1px solid #334155; color: white; padding: 12px; border-radius: 8px; font-size: 0.9rem; outline: none; margin-bottom: 10px; }
+        input:focus { border-color: var(--accent); }
+    </style>
+</head>
+<body>
+
+    <div class="nav-bar">
+        <h2>SAMARTH_</h2>
+        <a href="index.html" class="back-btn">← Dashboard</a>
+    </div>
+
+    <div class="card">
+        <div id="studentBadge" class="user-badge">Authenticating...</div>
+        
+        <h2 style="font-weight: 300; margin-bottom: 10px;">Mark Attendance</h2>
+        <p style="color: var(--text-muted); font-size: 0.9rem; margin-bottom: 20px;">Point your camera at the professor's rolling QR code to log your presence.</p>
+
+        <button id="startScanBtn" onclick="startScanner()">Open Camera & Scan</button>
+        <div id="reader"></div>
+
+        <div id="status"></div>
+
+        <div class="bypass-area">
+            <p style="font-size: 0.8rem; color: var(--text-muted); margin-bottom: 10px;">Developer Bypass (No Camera?)</p>
+            <input type="text" id="manualToken" placeholder="Paste the long JWT token string here...">
+            <button onclick="manualSubmit()" style="background: transparent; border: 1px solid var(--text-muted); color: var(--text-muted); padding: 10px; font-size: 0.9rem;">Simulate Camera Scan</button>
+        </div>
+    </div>
+
+    <script>
+        const API_BASE_URL = "http://127.0.0.1:8000/api/v1/attendance";
+        let html5QrcodeScanner = null;
+        let currentStudentId = null;
+
+        // --- AUTHENTICATION GUARD ---
+        window.onload = () => {
+            const sessionString = localStorage.getItem('samarth_session');
+            if (!sessionString) {
+                alert("Unauthorized. Please log in first.");
+                window.location.href = 'auth.html';
+                return;
+            }
+
+            const session = JSON.parse(sessionString);
+            
+            // Optional: Block professors from trying to scan attendance
+            if (session.role !== 'student') {
+                alert("Only students can use the mobile scanner.");
+                window.location.href = 'index.html';
+                return;
+            }
+
+            // Securely set the internal ID from localStorage, NOT user input!
+            currentStudentId = session.user_id;
+            document.getElementById('studentBadge').innerText = `${session.full_name} | ID: ${currentStudentId}`;
+        };
+
+        // --- UI UTILITY ---
+        function showStatus(message, isError = false) {
+            const statusDiv = document.getElementById("status");
+            statusDiv.style.display = "block";
+            statusDiv.innerText = message;
+            statusDiv.className = isError ? "error" : "success";
+        }
+
+        // --- PHASE 1: CAMERA INITIALIZATION ---
+        function startScanner() {
+            document.getElementById("reader").style.display = "block";
+            document.getElementById("startScanBtn").style.display = "none";
+            showStatus("Requesting secure camera access...", false);
+
+            html5QrcodeScanner = new Html5Qrcode("reader");
+            
+            html5QrcodeScanner.start(
+                { facingMode: "environment" }, // Forces rear camera on mobile
+                { fps: 10, qrbox: { width: 250, height: 250 } },
+                onScanSuccess,
+                () => {} // Ignore scan failures (it fires constantly until it reads a code)
+            ).catch(err => {
+                showStatus("Camera access denied or unavailable on this device.", true);
+                document.getElementById("startScanBtn").style.display = "block";
+                document.getElementById("reader").style.display = "none";
+            });
+        }
+
+        // --- PHASE 2: PROCESSING SCANNED QR ---
+        function onScanSuccess(decodedText) {
+            // Stop scanning immediately to prevent duplicate API hits
+            html5QrcodeScanner.stop();
+            document.getElementById("reader").style.display = "none";
+            
+            triggerLocationAndSubmit(decodedText);
+        }
+
+        // --- DEVELOPER BYPASS METHOD ---
+        function manualSubmit() {
+            const token = document.getElementById("manualToken").value;
+            if (!token) return showStatus("Please paste a token string first.", true);
+            triggerLocationAndSubmit(token);
+        }
+
+        // --- PHASE 3: GEOFENCE ACQUISITION & SUBMISSION ---
+        function triggerLocationAndSubmit(token) {
+            showStatus("QR Found! Validating physical location...", false);
+
+            if (!navigator.geolocation) {
+                showStatus("Geolocation is strictly required but not supported by your browser.", true);
+                return;
+            }
+
+            navigator.geolocation.getCurrentPosition(
+                (position) => hitBackendAPI(token, position.coords.latitude, position.coords.longitude),
+                (error) => {
+                    // For local development, fallback to test coordinates if GPS is blocked
+                    showStatus("GPS tracking blocked. Falling back to test coordinates...", false);
+                    setTimeout(() => hitBackendAPI(token, 22.6456, 75.8336), 1000);
+                },
+                { enableHighAccuracy: true, timeout: 5000 }
+            );
+        }
+
+        // --- PHASE 4: SECURE API COMMUNICATION ---
+        async function hitBackendAPI(token, lat, lon) {
+            try {
+                showStatus("Transmitting payload to Central Servers...", false);
+                
+                const response = await fetch(`${API_BASE_URL}/mark`, {
+                    method: "POST",
+                    headers: { "Content-Type": "application/json" },
+                    body: JSON.stringify({
+                        student_id: parseInt(currentStudentId), // Grabbed securely from session
+                        scanned_token: token,
+                        latitude: lat,
+                        longitude: lon
+                    })
+                });
+
+                const data = await response.json();
+
+                if (!response.ok) {
+                    throw new Error(data.detail || "Failed to mark attendance.");
+                }
+
+                showStatus(`✅ ${data.message}`, false);
+
+                // Hide bypass tools on successful scan to keep UI clean
+                document.querySelector('.bypass-area').style.display = 'none';
+
+            } catch (error) {
+                showStatus(`❌ ${error.message}`, true);
+                document.getElementById("startScanBtn").style.display = "block";
+            }
+        }
+    </script>
+</body>
+</html>
