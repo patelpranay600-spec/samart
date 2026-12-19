@@ -6,6 +6,7 @@ from app import models
 from app.database import get_db
 from app.core import security
 from typing import Optional
+from sqlalchemy.exc import IntegrityError
 
 router = APIRouter()
 
@@ -45,9 +46,16 @@ def register_user(user: UserCreate, db: Session = Depends(get_db)):
         academic_year=user.academic_year,
         section=user.section
     )
-    db.add(new_user)
-    db.commit()
-    db.refresh(new_user)
+    try:
+        db.add(new_user)
+        db.commit()
+        db.refresh(new_user)  # keep whatever variable name your code uses
+    except IntegrityError:
+        db.rollback()
+        raise HTTPException(
+            status_code=400,
+            detail="Email or Enrollment Number is already registered."
+        )
     
     return {
         "status": "success", 

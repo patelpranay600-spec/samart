@@ -6,3 +6,4 @@ psycopg2-binary
 groq
 jwt
 supabase
+bcrypt==4.3.0

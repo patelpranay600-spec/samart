@@ -11,7 +11,12 @@ from app.modules.canteen.router import router as canteen_router
 from pydantic import BaseModel
 from fastapi.staticfiles import StaticFiles
 from app.database import Base, engine
+from fastapi import Request
+from fastapi.responses import JSONResponse
+from app.database import Base, engine
 from app import models
+
+
 
 Base.metadata.create_all(bind=engine)
 # UPDATED GRIEVANCE MODULE IMPORTS
@@ -35,9 +40,17 @@ init_grievance_module()
 
 app = FastAPI(
     title="Samarth Central Portal API",
-    version="0.1.0"
+    version="0.1.0",debug=True
 )
 
+Base.metadata.create_all(bind=engine)
+
+@app.exception_handler(Exception)
+async def global_exception_handler(request: Request, exc: Exception):
+    return JSONResponse(
+        status_code=500,
+        content={"detail": f"{type(exc).__name__}: {str(exc)}"}
+    )
 app.add_middleware(
     CORSMiddleware,
     allow_origins=["*"], # Allows any frontend to connect (good for local testing)
@@ -75,12 +88,25 @@ def read_root():
     }
 
 
+@app.exception_handler(Exception)
+async def global_exception_handler(request: Request, exc: Exception):
+    return JSONResponse(
+        status_code=500,
+        content={"detail": f"{type(exc).__name__}: {str(exc)}"}
+    )
+
     
 
 @app.get("/users/count")
 def count_users(db: Session = Depends(get_db)):
     user_count = db.query(models.User).count()
     return {"total_registered_users": user_count}
+
+from fastapi.responses import FileResponse
+
+@app.get("/favicon.ico", include_in_schema=False)
+def favicon():
+    return FileResponse("frontend/image_7f8242.jpg")
 
 # Frontend static asset mount positioned at the bottom so it doesn't mask API routes
 app.mount("/", StaticFiles(directory="frontend", html=True), name="frontend")
